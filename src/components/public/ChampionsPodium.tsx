@@ -104,7 +104,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-amber-950/30 via-slate-900 to-slate-950 border-2 border-amber-500/40 p-6 sm:p-8 shadow-2xl mb-8 animate-in fade-in duration-500">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-amber-950/30 via-slate-900 to-slate-950 border-2 border-amber-500/40 p-4 sm:p-8 shadow-2xl mb-8 animate-in fade-in duration-500">
       {/* Background glow effects */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 -mt-20 w-96 h-96 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-0 -mr-20 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
@@ -116,7 +116,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
             <Trophy className="w-3.5 h-3.5 text-amber-400" />
             Tournament Concluded • Official Ceremony
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2">
+          <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2">
             Grand Champions & Podium Honours
             <Sparkles className="w-5 h-5 text-amber-400 animate-pulse" />
           </h2>
@@ -146,7 +146,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
       </div>
 
       {/* 3-Tier Olympic Podium */}
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 items-end mb-8 pt-4">
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-4 lg:gap-6 items-end mb-8 pt-4">
         {/* 2nd Place: Silver Runner-Up (Order 2 on mobile, Order 1 on md+) */}
         {runnerUpTeam || event.runnerUpTeamName ? (
           <div
@@ -155,7 +155,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
               runnerUpTeam && onSelectTeam ? 'cursor-pointer hover:scale-[1.02]' : ''
             }`}
           >
-            <div className="relative -mt-10 mb-3">
+            <div className="relative mt-2 md:-mt-10 mb-3">
               <div className="w-12 h-12 rounded-full bg-slate-800 border-2 border-slate-400 flex items-center justify-center shadow-md">
                 <Medal className="w-6 h-6 text-slate-300" />
               </div>
@@ -194,7 +194,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
               winnerTeam && onSelectTeam ? 'cursor-pointer hover:scale-[1.03]' : ''
             }`}
           >
-            <div className="relative -mt-14 mb-3">
+            <div className="relative mt-2 md:-mt-14 mb-3">
               <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-600 via-amber-400 to-yellow-200 border-4 border-amber-300 flex items-center justify-center shadow-xl shadow-amber-500/40">
                 <Crown className="w-8 h-8 text-slate-950" />
               </div>
@@ -233,7 +233,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
               secondRunnerUpTeam && onSelectTeam ? 'cursor-pointer hover:scale-[1.02]' : ''
             }`}
           >
-            <div className="relative -mt-10 mb-3">
+            <div className="relative mt-2 md:-mt-10 mb-3">
               <div className="w-12 h-12 rounded-full bg-slate-800 border-2 border-amber-600 flex items-center justify-center shadow-md">
                 <Medal className="w-6 h-6 text-amber-600" />
               </div>

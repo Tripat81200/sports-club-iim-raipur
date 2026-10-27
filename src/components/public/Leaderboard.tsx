@@ -117,18 +117,18 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
   return (
     <div className="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden shadow-xl mb-8">
       {/* Table Header / Title */}
-      <div className="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="p-4 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-amber-400" />
-              <h2 className="text-lg sm:text-xl font-black text-white uppercase tracking-tight">
+              <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+              <h2 className="text-base sm:text-xl font-black text-white uppercase tracking-tight">
                 Tournament Leaderboards
               </h2>
             </div>
 
             {/* Tab switchers: Team Standings vs Top Performers */}
-            <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab('standings')}

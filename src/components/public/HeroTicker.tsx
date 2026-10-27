@@ -54,7 +54,7 @@ export const HeroTicker: React.FC<HeroTickerProps> = ({ event, fixtures, onSelec
   }, [nextMatch]);
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#0c1424] to-slate-950 border border-slate-800/80 p-6 sm:p-8 shadow-2xl mb-8">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#0c1424] to-slate-950 border border-slate-800/80 p-4 sm:p-8 shadow-2xl mb-8">
       {/* Background stadium decorative glow */}
       <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-1/3 -mb-16 w-80 h-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
@@ -76,7 +76,7 @@ export const HeroTicker: React.FC<HeroTickerProps> = ({ event, fixtures, onSelec
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-none mb-3">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight mb-3 break-words">
             {event.name}
           </h1>
 

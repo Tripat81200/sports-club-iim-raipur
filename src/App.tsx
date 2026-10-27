@@ -39,13 +39,70 @@ export function App() {
     }
   }, []);
 
+  // Priority selector for active/upcoming events over concluded ones
+  const getPreferredDefaultEvent = (eventsList: TournamentEvent[]): TournamentEvent | null => {
+    if (!eventsList || eventsList.length === 0) return null;
+
+    // Check query params (?event=evt_...) or sessionStorage preference
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlEventId = params.get('event');
+      if (urlEventId) {
+        const found = eventsList.find((e) => e.id === urlEventId);
+        if (found) return found;
+      }
+
+      const savedId = sessionStorage.getItem('iimr_active_event_id');
+      if (savedId) {
+        const found = eventsList.find((e) => e.id === savedId);
+        if (found) return found;
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    // 1. Ongoing / Live events (not yet concluded with a winner)
+    const ongoing = eventsList.filter(
+      (e) => (e.status === 'ongoing' || (e.status as string) === 'live') && !e.winnerTeamName
+    );
+    if (ongoing.length > 0) {
+      return ongoing[ongoing.length - 1];
+    }
+
+    // 2. Upcoming events (not completed and without a winner)
+    const upcoming = eventsList.filter(
+      (e) => (e.status === 'upcoming' || !e.status) && !e.winnerTeamName && e.status !== 'completed'
+    );
+    if (upcoming.length > 0) {
+      return upcoming[upcoming.length - 1];
+    }
+
+    // 3. Any non-completed event
+    const nonCompleted = eventsList.filter((e) => e.status !== 'completed' && !e.winnerTeamName);
+    if (nonCompleted.length > 0) {
+      return nonCompleted[nonCompleted.length - 1];
+    }
+
+    // 4. Default to latest event
+    return eventsList[eventsList.length - 1];
+  };
+
+  const handleSelectEvent = (ev: TournamentEvent) => {
+    setSelectedEvent(ev);
+    try {
+      sessionStorage.setItem('iimr_active_event_id', ev.id);
+    } catch (e) {}
+  };
+
   // Load events on mount
   const loadEvents = async () => {
     try {
       const data = await api.getEvents();
       setEvents(data);
-      if (data.length > 0 && !selectedEvent) {
-        setSelectedEvent(data[0]);
+      if (data.length > 0) {
+        if (!selectedEvent || !data.some((e) => e.id === selectedEvent.id)) {
+          setSelectedEvent(getPreferredDefaultEvent(data));
+        }
       }
     } catch (err) {
       console.error('Failed to load events:', err);
@@ -167,7 +224,7 @@ export function App() {
     const updatedEvents = await api.getEvents();
     setEvents(updatedEvents);
     if (selectedEvent?.id === eventId) {
-      setSelectedEvent(updatedEvents.length > 0 ? updatedEvents[0] : null);
+      setSelectedEvent(getPreferredDefaultEvent(updatedEvents));
     }
   };
 
@@ -189,7 +246,7 @@ export function App() {
       <Header
         events={events}
         selectedEvent={selectedEvent}
-        onSelectEvent={(ev) => setSelectedEvent(ev)}
+        onSelectEvent={handleSelectEvent}
         activePortal={activePortal}
         onChangePortal={(p) => setActivePortal(p)}
         onOpenCreateEvent={() => {
