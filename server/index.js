@@ -584,6 +584,9 @@ function computeStandings(event, teams, fixtures) {
 
   const leaderboard = Object.values(table).map((row) => {
     row.goalDifference = row.goalsFor - row.goalsAgainst;
+    row.scoreFor = row.goalsFor;
+    row.scoreAgainst = row.goalsAgainst;
+    row.scoreDifference = row.goalDifference;
     row.recentForm = row.form.slice(-5);
     return row;
   });
@@ -637,6 +640,15 @@ app.get('/api/broadcasts/championship/:eventId', (req, res) => {
   const runnerUp = event.runnerUpTeamName || (standings[1] ? standings[1].teamName : 'TBD');
   const secondRunnerUp = event.secondRunnerUpTeamName || (standings[2] ? standings[2].teamName : 'TBD');
 
+  const isBball = /basket/i.test(event.sport || '');
+  const isCricket = /cricket/i.test(event.sport || '');
+  const isFoot = /foot|futsal|soccer/i.test(event.sport || '');
+
+  const scoreUnit = isCricket ? 'Runs' : isBball ? 'Points' : isFoot ? 'Goals' : 'Points';
+  const diffLabel = isCricket ? 'RD' : isBball ? 'PD' : isFoot ? 'GD' : 'PD';
+  const topScorerAwardName = isCricket ? 'ORANGE CAP (TOP SCORER)' : isBball ? 'SCORING CHAMPION (TOP SCORER)' : isFoot ? 'GOLDEN BOOT (TOP SCORER)' : 'TOP SCORER';
+  const topScorerEmoji = isCricket ? '🏏' : isBball ? '🏀' : isFoot ? '⚽' : '🏆';
+
   // Top Scorer Calculation across all fixtures
   let topScorer = event.topScorerPlayerName || '';
   let topScorerGoals = event.topScorerGoals || 0;
@@ -646,19 +658,20 @@ app.get('/api/broadcasts/championship/:eventId', (req, res) => {
     const goalsMap = {};
     for (const f of eventFixtures.filter((x) => x.status === 'completed')) {
       for (const ps of (f.playerStats || [])) {
-        if (ps.goals && ps.goals > 0) {
+        const val = isCricket ? Number(ps.runs || 0) : isBball ? Number(ps.baskets || ps.points || ps.goals || 0) : Number(ps.goals || ps.points || 0);
+        if (val > 0) {
           const key = ps.playerId || ps.playerName;
           if (!goalsMap[key]) {
-            goalsMap[key] = { name: ps.playerName, team: ps.teamName, goals: 0 };
+            goalsMap[key] = { name: ps.playerName, team: ps.teamName, score: 0 };
           }
-          goalsMap[key].goals += ps.goals;
+          goalsMap[key].score += val;
         }
       }
     }
-    const sorted = Object.values(goalsMap).sort((a, b) => b.goals - a.goals);
+    const sorted = Object.values(goalsMap).sort((a, b) => b.score - a.score);
     if (sorted[0]) {
       topScorer = sorted[0].name;
-      topScorerGoals = sorted[0].goals;
+      topScorerGoals = sorted[0].score;
       topScorerTeam = sorted[0].team;
     }
   }
@@ -676,7 +689,7 @@ app.get('/api/broadcasts/championship/:eventId', (req, res) => {
   text += `\n`;
 
   if (topScorer) {
-    text += `⚽ *GOLDEN BOOT (TOP SCORER):* ${topScorer} ${topScorerTeam ? `(${topScorerTeam})` : ''} - ${topScorerGoals} Goals 👟🔥\n`;
+    text += `${topScorerEmoji} *${topScorerAwardName}:* ${topScorer} ${topScorerTeam ? `(${topScorerTeam})` : ''} - ${topScorerGoals} ${scoreUnit} 🔥\n`;
   }
   if (event.mvpPlayerName) {
     text += `⭐ *TOURNAMENT MVP:* ${event.mvpPlayerName} ${event.mvpTeamName ? `(${event.mvpTeamName})` : ''} 🌟\n`;
@@ -691,7 +704,8 @@ app.get('/api/broadcasts/championship/:eventId', (req, res) => {
   text += `\n📊 *FINAL POINTS TABLE & STANDINGS:*\n`;
   standings.forEach((s, idx) => {
     const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
-    text += `${medal} *${s.teamName}*: ${s.points} PTS (P:${s.played}, W:${s.won}, D:${s.drawn}, L:${s.lost}, GD:${s.goalDifference > 0 ? '+' : ''}${s.goalDifference})\n`;
+    const drawPart = (s.drawn > 0 || (event.scoringRules && event.scoringRules.pointsDraw > 0)) ? `, D:${s.drawn}` : '';
+    text += `${medal} *${s.teamName}*: ${s.points} PTS (P:${s.played}, W:${s.won}${drawPart}, L:${s.lost}, ${diffLabel}:${s.goalDifference > 0 ? '+' : ''}${s.goalDifference})\n`;
   });
 
   text += `\n${event.concludingNotes || 'Heartiest congratulations to the champions, participants, owners, and coordinators for a fantastic tournament!'}\n\n`;

@@ -127,6 +127,9 @@ export interface StandingsRow {
   goalsFor: number;
   goalsAgainst: number;
   goalDifference: number;
+  scoreFor?: number;
+  scoreAgainst?: number;
+  scoreDifference?: number;
   bonusPoints: number;
   penaltyPoints: number;
   points: number;

@@ -26,7 +26,7 @@
       "winnerColor": "#3b82f6",
       "runnerUpTeamId": "team_1790457780789_ltz37",
       "runnerUpTeamName": "CHAOS UNITED FC",
-      "runnerUpColor": "#f97316",
+      "runnerUpColor": "#3b82f6",
       "secondRunnerUpTeamId": "team_1790457780789_rhsdg",
       "secondRunnerUpTeamName": "SHARINGAN STRIKERS",
       "secondRunnerUpColor": "#3b82f6",
@@ -37,40 +37,28 @@
       "mvpTeamName": "SHOURYANGHA FC",
       "completedAt": "2026-09-29T23:00:00.000Z",
       "concludingNotes": "Congratulations to SHOURYANGHA FC on winning the Futsal Premier League 2026 Championship! Commiserations to CHAOS UNITED FC on an outstanding tournament campaign, and kudos to all 5 clubs and managers.",
-      "customAwards": [
-        {
-          "id": "awd_1",
-          "title": "Golden Glove • Best Goalkeeper",
-          "recipient": "SHOURYANGHA FC DEFENCE",
-          "team": "SHOURYANGHA FC"
-        },
-        {
-          "id": "awd_2",
-          "title": "Fair Play Award",
-          "recipient": "SHARINGAN STRIKERS",
-          "team": "SHARINGAN STRIKERS"
-        }
-      ]
+      "customAwards": [],
+      "winnerLogoUrl": null
     },
     {
-      "id": "evt_chakravyuh_2026",
-      "name": "Chakravyuh Inter-Section Cricket Cup",
-      "sport": "Cricket",
-      "startDate": "2026-10-05",
-      "endDate": "2026-10-12",
-      "venue": "Campus Cricket Oval",
-      "format": "round_robin",
+      "id": "evt_1793094552142",
+      "name": "Basketball Premier League 2026",
+      "sport": "Basketball",
+      "startDate": "2026-10-27",
+      "endDate": "2026-10-30",
+      "venue": "Basketball Court",
+      "format": "league_playoffs",
       "scoringRules": {
         "pointsWin": 2,
         "pointsDraw": 1,
         "pointsLoss": 0,
-        "bonusThreshold": 50,
+        "bonusThreshold": 15,
         "bonusPoints": 1,
         "penaltyPoints": 0
       },
       "teamCapacity": {
-        "min": 11,
-        "max": 16
+        "min": 7,
+        "max": 15
       }
     }
   ],
@@ -450,6 +438,254 @@
           "id": "p_1790457778944_44",
           "name": "SRI VARSHAN G",
           "jerseyNumber": 8,
+          "role": "Player",
+          "isCaptain": false
+        }
+      ]
+    },
+    {
+      "id": "team_1793095413358_0zeqg",
+      "eventId": "evt_1793094552142",
+      "name": "SHOURYANGAS",
+      "shortCode": "SHO",
+      "color": "#3b82f6",
+      "logoUrl": null,
+      "owner": "BALA RAVI TEJA",
+      "coOwner": "ARYAN",
+      "contactNumber": "",
+      "players": [
+        {
+          "id": "p_1793095407569_0",
+          "name": "DEPENDRA SINGH YADAV",
+          "jerseyNumber": 1,
+          "role": "Player",
+          "isCaptain": true
+        },
+        {
+          "id": "p_1793095407569_1",
+          "name": "LALHRUAITLUANGA",
+          "jerseyNumber": 2,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_2",
+          "name": "DISHIKA GUPTA",
+          "jerseyNumber": 3,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_3",
+          "name": "VAIDEHI PACHURKAR",
+          "jerseyNumber": 4,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_4",
+          "name": "YASH GUPTA",
+          "jerseyNumber": 5,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_5",
+          "name": "ADITYA KAPOOR",
+          "jerseyNumber": 6,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_6",
+          "name": "ABHIJEET SINGH",
+          "jerseyNumber": 7,
+          "role": "Player",
+          "isCaptain": false
+        }
+      ]
+    },
+    {
+      "id": "team_1793095413358_vo4dy",
+      "eventId": "evt_1793094552142",
+      "name": "BASKET BANDITS",
+      "shortCode": "BAS",
+      "color": "#3bf751",
+      "logoUrl": null,
+      "owner": "ANIMESH SINGH",
+      "coOwner": "MANAS",
+      "contactNumber": "",
+      "players": [
+        {
+          "id": "p_1793095407569_7",
+          "name": "AMAN DHAROD",
+          "jerseyNumber": 1,
+          "role": "Player",
+          "isCaptain": true
+        },
+        {
+          "id": "p_1793095407569_8",
+          "name": "AUM CHAVDA",
+          "jerseyNumber": 2,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_9",
+          "name": "H LALCHHUANAWMA",
+          "jerseyNumber": 3,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_10",
+          "name": "CHITTHARANJAN B A",
+          "jerseyNumber": 4,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_11",
+          "name": "PRANAVI BODADE",
+          "jerseyNumber": 5,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_12",
+          "name": "SIDDHARTH",
+          "jerseyNumber": 6,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_13",
+          "name": "Y REVANTH BABU",
+          "jerseyNumber": 7,
+          "role": "Player",
+          "isCaptain": false
+        }
+      ]
+    },
+    {
+      "id": "team_1793095413358_r9xfc",
+      "eventId": "evt_1793094552142",
+      "name": "ROYAL CLUB OF BASKETBALL",
+      "shortCode": "ROY",
+      "color": "#f73b45",
+      "logoUrl": null,
+      "owner": "JAGRIT",
+      "coOwner": "SAMAY",
+      "contactNumber": "",
+      "players": [
+        {
+          "id": "p_1793095407569_14",
+          "name": "LAKSHYA KUMAR CHAUHAN",
+          "jerseyNumber": 1,
+          "role": "Player",
+          "isCaptain": true
+        },
+        {
+          "id": "p_1793095407569_15",
+          "name": "SAURIN SAMNERKAR",
+          "jerseyNumber": 2,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_16",
+          "name": "SIVAPRAVIN",
+          "jerseyNumber": 3,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_17",
+          "name": "MAYUKH MITTAL",
+          "jerseyNumber": 4,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_18",
+          "name": "HAJAY NANDA V",
+          "jerseyNumber": 5,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_19",
+          "name": "MONALISHA BRAHMA",
+          "jerseyNumber": 6,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_20",
+          "name": "TIRTH DUGAR",
+          "jerseyNumber": 7,
+          "role": "Player",
+          "isCaptain": false
+        }
+      ]
+    },
+    {
+      "id": "team_1793095413358_9dbvd",
+      "eventId": "evt_1793094552142",
+      "name": "JAGUARS",
+      "shortCode": "JAG",
+      "color": "#f4f73b",
+      "logoUrl": null,
+      "owner": "DEVANSH",
+      "coOwner": "PRATHMESH",
+      "contactNumber": "",
+      "players": [
+        {
+          "id": "p_1793095407569_21",
+          "name": "SHARVIN TANWADE",
+          "jerseyNumber": 1,
+          "role": "Player",
+          "isCaptain": true
+        },
+        {
+          "id": "p_1793095407569_22",
+          "name": "SIRIL",
+          "jerseyNumber": 2,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_23",
+          "name": "PRIYANSHI GOYAL",
+          "jerseyNumber": 3,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_24",
+          "name": "ABHAY YASH RAJ",
+          "jerseyNumber": 4,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_25",
+          "name": "ADITYA SOLANKI",
+          "jerseyNumber": 5,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_26",
+          "name": "MEGHA",
+          "jerseyNumber": 6,
+          "role": "Player",
+          "isCaptain": false
+        },
+        {
+          "id": "p_1793095407569_27",
+          "name": "PUNEET",
+          "jerseyNumber": 7,
           "role": "Player",
           "isCaptain": false
         }
@@ -997,7 +1233,64 @@
           "goals": 1
         }
       ]
+    },
+    {
+      "id": "fix_1793095561963",
+      "eventId": "evt_1793094552142",
+      "roundNumber": 1,
+      "roundName": "Day 1 Match 1",
+      "homeTeamId": "team_1793095413358_r9xfc",
+      "awayTeamId": "team_1793095413358_vo4dy",
+      "homeTeamName": "ROYAL CLUB OF BASKETBALL",
+      "awayTeamName": "BASKET BANDITS",
+      "scheduledDate": "2026-10-27",
+      "scheduledTime": "21:30",
+      "venueLocation": "Basketball Court",
+      "status": "scheduled",
+      "homeScore": null,
+      "awayScore": null,
+      "playerOfTheMatch": null,
+      "playerStats": [],
+      "notes": ""
+    },
+    {
+      "id": "fix_1793095587677",
+      "eventId": "evt_1793094552142",
+      "roundNumber": 2,
+      "roundName": "Day 1 Match 2",
+      "homeTeamId": "team_1793095413358_9dbvd",
+      "awayTeamId": "team_1793095413358_0zeqg",
+      "homeTeamName": "JAGUARS",
+      "awayTeamName": "SHOURYANGAS",
+      "scheduledDate": "2026-10-27",
+      "scheduledTime": "22:15",
+      "venueLocation": "Basketball Court",
+      "status": "scheduled",
+      "homeScore": null,
+      "awayScore": null,
+      "playerOfTheMatch": null,
+      "playerStats": [],
+      "notes": ""
+    },
+    {
+      "id": "fix_1793095609526",
+      "eventId": "evt_1793094552142",
+      "roundNumber": 3,
+      "roundName": "Day 1 Match 3",
+      "homeTeamId": "team_1793095413358_r9xfc",
+      "awayTeamId": "team_1793095413358_9dbvd",
+      "homeTeamName": "ROYAL CLUB OF BASKETBALL",
+      "awayTeamName": "JAGUARS",
+      "scheduledDate": "2026-10-27",
+      "scheduledTime": "23:00",
+      "venueLocation": "Basketball Court",
+      "status": "scheduled",
+      "homeScore": null,
+      "awayScore": null,
+      "playerOfTheMatch": null,
+      "playerStats": [],
+      "notes": ""
     }
   ],
-  "lastSyncedAt": "2026-10-17T21:12:10.588Z"
+  "lastSyncedAt": "2026-10-27T10:08:18.355Z"
 }

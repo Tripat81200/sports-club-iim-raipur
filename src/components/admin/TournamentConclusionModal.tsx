@@ -4,6 +4,7 @@ import { Trophy, Award, Medal, Crown, Star, Share2, Check, X, AlertCircle, Spark
 import { TournamentEvent, Team, Fixture, StandingsRow } from '../../types';
 import { TeamBadge } from '../common/TeamBadge';
 import { api } from '../../services/api';
+import { getSportConfig } from '../../utils/sportsConfig';
 
 interface TournamentConclusionModalProps {
   isOpen: boolean;
@@ -35,27 +36,40 @@ export const TournamentConclusionModal: React.FC<TournamentConclusionModalProps>
   const recommendedRunnerUp = sortedStandings[1] ? teams.find((t) => t.id === sortedStandings[1].teamId) : null;
   const recommendedSecondRunnerUp = sortedStandings[2] ? teams.find((t) => t.id === sortedStandings[2].teamId) : null;
 
+  const sportConfig = useMemo(
+    () => getSportConfig(event.sport, event.scoringRules, standings),
+    [event.sport, event.scoringRules, standings]
+  );
+
   // 2. Calculate Top Scorer across all fixtures
   const topScorerCalc = useMemo(() => {
-    const map = new Map<string, { playerId: string; name: string; teamName: string; goals: number }>();
+    const isCricket = /cricket/i.test(event.sport);
+    const isBasketball = /basketball/i.test(event.sport);
+    const map = new Map<string, { playerId: string; name: string; teamName: string; score: number }>();
     for (const f of fixtures.filter((x) => x.status === 'completed')) {
       for (const ps of (f.playerStats || [])) {
-        if (ps.goals && ps.goals > 0) {
+        const val = isCricket
+          ? Number(ps.runs || 0)
+          : isBasketball
+          ? Number(ps.baskets || ps.points || ps.goals || 0)
+          : Number(ps.goals || ps.points || 0);
+
+        if (val > 0) {
           const key = ps.playerId || ps.playerName;
           const current = map.get(key) || {
             playerId: ps.playerId,
             name: ps.playerName,
             teamName: ps.teamName || (teams.find((t) => t.id === ps.teamId)?.name || ''),
-            goals: 0,
+            score: 0,
           };
-          current.goals += Number(ps.goals);
+          current.score += val;
           map.set(key, current);
         }
       }
     }
-    const list = Array.from(map.values()).sort((a, b) => b.goals - a.goals);
+    const list = Array.from(map.values()).sort((a, b) => b.score - a.score);
     return list[0] || null;
-  }, [fixtures, teams]);
+  }, [fixtures, teams, event.sport]);
 
   // Form states
   const [winnerTeamId, setWinnerTeamId] = useState<string>(event.winnerTeamId || (recommendedWinner?.id || ''));
@@ -63,7 +77,7 @@ export const TournamentConclusionModal: React.FC<TournamentConclusionModalProps>
   const [secondRunnerUpTeamId, setSecondRunnerUpTeamId] = useState<string>(event.secondRunnerUpTeamId || (recommendedSecondRunnerUp?.id || ''));
   const [topScorerPlayerName, setTopScorerPlayerName] = useState<string>(event.topScorerPlayerName || (topScorerCalc?.name || ''));
   const [topScorerTeamName, setTopScorerTeamName] = useState<string>(event.topScorerTeamName || (topScorerCalc?.teamName || ''));
-  const [topScorerGoals, setTopScorerGoals] = useState<number>(event.topScorerGoals ?? (topScorerCalc?.goals || 0));
+  const [topScorerGoals, setTopScorerGoals] = useState<number>(event.topScorerGoals ?? (topScorerCalc?.score || 0));
   const [mvpPlayerName, setMvpPlayerName] = useState<string>(event.mvpPlayerName || '');
   const [mvpTeamName, setMvpTeamName] = useState<string>(event.mvpTeamName || '');
   const [concludingNotes, setConcludingNotes] = useState<string>(
@@ -301,15 +315,15 @@ export const TournamentConclusionModal: React.FC<TournamentConclusionModalProps>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Golden Boot / Top Scorer */}
+              {/* Top Scorer / Leading Performer */}
               <div className="space-y-2 p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-300">
                   <span className="flex items-center gap-1.5 text-amber-400">
-                    ⚽ Top Goalscorer / Golden Boot
+                    {sportConfig.topScorerAwardEmoji} {sportConfig.topScorerTitle}
                   </span>
                   {topScorerCalc && (
                     <span className="text-[10px] text-slate-400 font-normal">
-                      Auto-detected: {topScorerCalc.name} ({topScorerCalc.goals}G)
+                      Auto-detected: {topScorerCalc.name} ({topScorerCalc.score} {sportConfig.scoreUnitShort})
                     </span>
                   )}
                 </div>
@@ -323,7 +337,7 @@ export const TournamentConclusionModal: React.FC<TournamentConclusionModalProps>
                   />
                   <input
                     type="number"
-                    placeholder="Goals"
+                    placeholder={sportConfig.topScorerPlaceholder}
                     value={topScorerGoals}
                     onChange={(e) => setTopScorerGoals(Number(e.target.value))}
                     className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"

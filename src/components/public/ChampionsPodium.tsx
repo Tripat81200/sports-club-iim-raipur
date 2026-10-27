@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import { TournamentEvent, Team, StandingsRow } from '../../types';
 import { TeamBadge } from '../common/TeamBadge';
 import { api } from '../../services/api';
+import { getSportConfig } from '../../utils/sportsConfig';
 
 interface ChampionsPodiumProps {
   event: TournamentEvent;
@@ -18,6 +19,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
   standings = [],
   onSelectTeam,
 }) => {
+  const sportConfig = getSportConfig(event.sport, event.scoringRules, standings);
   const [copiedShare, setCopiedShare] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
 
@@ -71,7 +73,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
           `🥇 *CHAMPIONS:* ${event.winnerTeamName || winnerTeam?.name || 'Winner'}\n` +
           (event.runnerUpTeamName ? `🥈 *RUNNERS-UP:* ${event.runnerUpTeamName}\n` : '') +
           (event.secondRunnerUpTeamName ? `🥉 *2ND RUNNERS-UP:* ${event.secondRunnerUpTeamName}\n` : '') +
-          (event.topScorerPlayerName ? `👟 *TOP SCORER:* ${event.topScorerPlayerName} (${event.topScorerGoals || 0} Goals)\n` : '') +
+          (event.topScorerPlayerName ? `${sportConfig.topScorerAwardEmoji} *${sportConfig.topScorerTitle.toUpperCase()}:* ${event.topScorerPlayerName} (${event.topScorerGoals || 0} ${sportConfig.scoreUnit})\n` : '') +
           (event.mvpPlayerName ? `⭐ *PLAYER OF THE TOURNAMENT:* ${event.mvpPlayerName}\n` : '') +
           `\n✨ Relive all highlights on Sports Club IIM Raipur Fan Portal!\nhttps://sports-club-iim-raipur.onrender.com/?mode=fan`;
       }
@@ -272,7 +274,7 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {/* Top Scorer / Golden Boot */}
+            {/* Top Scorer Award */}
             {event.topScorerPlayerName && (
               <div className="p-4 rounded-xl bg-slate-900/90 border border-amber-500/30 flex items-start gap-3">
                 <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 shrink-0">
@@ -280,14 +282,14 @@ export const ChampionsPodium: React.FC<ChampionsPodiumProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-[10px] font-black uppercase tracking-wider text-amber-400">
-                    Golden Boot • Top Scorer
+                    {sportConfig.topScorerTitle}
                   </div>
                   <div className="text-sm font-bold text-white truncate mt-0.5">
                     {event.topScorerPlayerName}
                   </div>
                   <div className="text-xs text-slate-400 mt-0.5">
                     {event.topScorerTeamName && <span>{event.topScorerTeamName} • </span>}
-                    <span className="font-bold text-emerald-400">{event.topScorerGoals || 0} Goals</span>
+                    <span className="font-bold text-emerald-400">{event.topScorerGoals || 0} {sportConfig.scoreUnit}</span>
                   </div>
                 </div>
               </div>

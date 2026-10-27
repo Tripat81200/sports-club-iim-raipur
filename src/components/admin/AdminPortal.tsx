@@ -7,6 +7,7 @@ import { BroadcastStudio } from './BroadcastStudio';
 import { TournamentConclusionModal } from './TournamentConclusionModal';
 import { TournamentEvent, Team, Fixture, StandingsRow } from '../../types';
 import { TeamBadge } from '../common/TeamBadge';
+import { getSportConfig } from '../../utils/sportsConfig';
 
 interface AdminPortalProps {
   currentEvent: TournamentEvent | null;
@@ -31,6 +32,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onCreateNewEvent,
   onDeleteEvent,
 }) => {
+  const sportConfig = currentEvent ? getSportConfig(currentEvent.sport) : null;
   const [adminTab, setAdminTab] = useState<'config' | 'rosters' | 'fixtures' | 'broadcast' | 'conclusion'>('fixtures');
   const [selectedBroadcastFixtureId, setSelectedBroadcastFixtureId] = useState<string | undefined>();
   const [showConclusionModal, setShowConclusionModal] = useState(false);
@@ -223,13 +225,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Top Scorer / Golden Boot
+                  {sportConfig ? sportConfig.topScorerTitle : 'Top Scorer'}
                 </div>
                 <div className="text-lg font-black text-white truncate">
                   {currentEvent.topScorerPlayerName || 'Pending Final Tally'}
                 </div>
                 <div className="text-xs text-slate-400 mt-1">
-                  {currentEvent.topScorerGoals ? `${currentEvent.topScorerGoals} Goals Scored` : 'Calculated across fixtures'}
+                  {currentEvent.topScorerGoals ? `${currentEvent.topScorerGoals} ${sportConfig?.scoreUnit || 'Points'} Scored` : 'Calculated across fixtures'}
                 </div>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, Radio, Trophy, MapPin, Sparkles, ChevronRight, Crown, Medal } from 'lucide-react';
 import { TournamentEvent, Fixture } from '../../types';
+import { getSportConfig } from '../../utils/sportsConfig';
 
 interface HeroTickerProps {
   event: TournamentEvent;
@@ -9,6 +10,7 @@ interface HeroTickerProps {
 }
 
 export const HeroTicker: React.FC<HeroTickerProps> = ({ event, fixtures, onSelectFixture }) => {
+  const sportConfig = getSportConfig(event.sport);
   const liveMatch = fixtures.find((f) => f.status === 'live');
   const upcomingMatches = fixtures
     .filter((f) => f.status === 'scheduled')
@@ -179,10 +181,10 @@ export const HeroTicker: React.FC<HeroTickerProps> = ({ event, fixtures, onSelec
                 )}
               </div>
               {event.topScorerPlayerName && (
-                <div className="mt-3 pt-2.5 border-t border-amber-500/30 text-[11px] text-amber-200/90 flex items-center justify-center gap-1.5">
-                  <span>👟 Golden Boot:</span>
+                <div className="mt-3 pt-2.5 border-t border-amber-500/30 text-[11px] text-amber-200/90 flex items-center justify-center gap-1.5 flex-wrap">
+                  <span>{sportConfig.topScorerAwardEmoji} {sportConfig.topScorerTitle}:</span>
                   <strong className="text-white">{event.topScorerPlayerName}</strong>
-                  {event.topScorerGoals ? <span>({event.topScorerGoals}G)</span> : null}
+                  {event.topScorerGoals ? <span>({event.topScorerGoals} {sportConfig.scoreUnitShort})</span> : null}
                 </div>
               )}
             </div>

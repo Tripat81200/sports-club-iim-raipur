@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Trophy, TrendingUp, Info, ChevronRight, Award, Star, Flame, Target, Medal, Users, Crown } from 'lucide-react';
 import { StandingsRow, ScoringRules, Team, Fixture, TournamentEvent } from '../../types';
 import { TeamBadge } from '../common/TeamBadge';
+import { getSportConfig } from '../../utils/sportsConfig';
 
 interface LeaderboardProps {
   standings: StandingsRow[];
@@ -24,6 +25,10 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'standings' | 'performers'>('standings');
   const isCompleted = event?.status === 'completed' || Boolean(event?.winnerTeamName);
+  const sportConfig = useMemo(
+    () => getSportConfig(sport, scoringRules, standings),
+    [sport, scoringRules, standings]
+  );
 
   // Aggregated Player Performance Stats across completed fixtures
   const playerStatsMap = useMemo(() => {
@@ -161,13 +166,17 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 font-semibold shrink-0 flex-wrap">
             <Info className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>
-              Win: <b className="text-emerald-400">{scoringRules.pointsWin} pts</b> • Draw: <b className="text-amber-400">{scoringRules.pointsDraw} pt</b> • Loss: <b className="text-slate-400">{scoringRules.pointsLoss} pt</b>
+              Win: <b className="text-emerald-400">{scoringRules.pointsWin} pts</b>
+              {sportConfig.showDraws && scoringRules.pointsDraw > 0 && (
+                <> • Draw: <b className="text-amber-400">{scoringRules.pointsDraw} pt</b></>
+              )}
+              {scoringRules.pointsLoss !== undefined && (
+                <> • Loss: <b className="text-slate-400">{scoringRules.pointsLoss} pt</b></>
+              )}
               {scoringRules.bonusPoints > 0 && (
                 <> • Bonus: <b className="text-cyan-400">+{scoringRules.bonusPoints} pt</b> (diff &ge; {scoringRules.bonusThreshold})</>
               )}
-              {sport.toLowerCase().includes('foot') && (
-                <> • <span className="text-emerald-400 font-bold">Tie-breaker: Goal Difference (GD = GF - GA)</span></>
-              )}
+              <> • <span className="text-emerald-400 font-bold">{sportConfig.tieBreakerText}</span></>
             </span>
           </div>
         )}
@@ -197,21 +206,23 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
             <tr className="bg-slate-950/60 text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800">
               <th className="py-3.5 px-4 text-center w-12">#</th>
               <th className="py-3.5 px-4">Club / Team</th>
-              <th className="py-3.5 px-3 text-center">P</th>
-              <th className="py-3.5 px-3 text-center">W</th>
-              <th className="py-3.5 px-3 text-center">D</th>
-              <th className="py-3.5 px-3 text-center">L</th>
-              <th className="py-3.5 px-3 text-center hidden md:table-cell">GF</th>
-              <th className="py-3.5 px-3 text-center hidden md:table-cell">GA</th>
-              <th className="py-3.5 px-3 text-center font-bold">GD</th>
-              <th className="py-3.5 px-4 text-center font-black text-emerald-400 bg-emerald-950/20">PTS</th>
-              <th className="py-3.5 px-4 text-center hidden sm:table-cell">Form</th>
+              <th className="py-3.5 px-3 text-center" title="Matches Played">{sportConfig.playedLabel}</th>
+              <th className="py-3.5 px-3 text-center text-emerald-400" title="Matches Won">{sportConfig.wonLabel}</th>
+              {sportConfig.showDraws && (
+                <th className="py-3.5 px-3 text-center text-amber-400" title="Matches Drawn / Tied">{sportConfig.drawLabel}</th>
+              )}
+              <th className="py-3.5 px-3 text-center text-rose-400" title="Matches Lost">{sportConfig.lostLabel}</th>
+              <th className="py-3.5 px-3 text-center hidden md:table-cell" title={sportConfig.scoreForTitle}>{sportConfig.scoreForLabel}</th>
+              <th className="py-3.5 px-3 text-center hidden md:table-cell" title={sportConfig.scoreAgainstTitle}>{sportConfig.scoreAgainstLabel}</th>
+              <th className="py-3.5 px-3 text-center font-bold" title={sportConfig.scoreDiffTitle}>{sportConfig.scoreDiffLabel}</th>
+              <th className="py-3.5 px-4 text-center font-black text-emerald-400 bg-emerald-950/20" title="Tournament Points">PTS</th>
+              <th className="py-3.5 px-4 text-center hidden sm:table-cell" title="Recent Match Form">Form</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60 text-sm font-medium">
             {standings.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-8 text-center text-slate-500 text-xs">
+                <td colSpan={sportConfig.showDraws ? 11 : 10} className="py-8 text-center text-slate-500 text-xs">
                   No teams registered for this tournament yet.
                 </td>
               </tr>
@@ -288,10 +299,12 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                       </div>
                     </td>
 
-                    {/* P, W, D, L */}
+                    {/* P, W, D (if applicable), L */}
                     <td className="py-3.5 px-3 text-center text-slate-300 font-semibold">{row.played}</td>
                     <td className="py-3.5 px-3 text-center text-emerald-400 font-semibold">{row.won}</td>
-                    <td className="py-3.5 px-3 text-center text-amber-400 font-semibold">{row.drawn}</td>
+                    {sportConfig.showDraws && (
+                      <td className="py-3.5 px-3 text-center text-amber-400 font-semibold">{row.drawn}</td>
+                    )}
                     <td className="py-3.5 px-3 text-center text-rose-400 font-semibold">{row.lost}</td>
 
                     {/* GF, GA */}
