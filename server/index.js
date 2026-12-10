@@ -355,6 +355,9 @@ app.post('/api/fixtures', (req, res) => {
     status: req.body.status || 'scheduled',
     homeScore: req.body.homeScore !== undefined && req.body.homeScore !== '' ? Number(req.body.homeScore) : null,
     awayScore: req.body.awayScore !== undefined && req.body.awayScore !== '' ? Number(req.body.awayScore) : null,
+    ...(req.body.totalSets !== undefined ? { totalSets: Number(req.body.totalSets) } : {}),
+    ...(req.body.currentSet !== undefined ? { currentSet: Number(req.body.currentSet) } : {}),
+    ...(Array.isArray(req.body.setScores) ? { setScores: req.body.setScores } : {}),
     playerOfTheMatch: req.body.playerOfTheMatch || null,
     playerStats: req.body.playerStats || [],
     notes: req.body.notes || '',
@@ -537,6 +540,8 @@ function computeStandings(event, teams, fixtures) {
       goalsFor: 0,
       goalsAgainst: 0,
       goalDifference: 0,
+      setPointsFor: 0,
+      setPointsAgainst: 0,
       bonusPoints: 0,
       penaltyPoints: 0,
       points: 0,
@@ -566,6 +571,17 @@ function computeStandings(event, teams, fixtures) {
     home.goalsAgainst += as;
     away.goalsFor += as;
     away.goalsAgainst += hs;
+
+    if (Array.isArray(f.setScores)) {
+      for (const s of f.setScores) {
+        if (s.homeScore !== null && s.homeScore !== undefined && s.awayScore !== null && s.awayScore !== undefined) {
+          home.setPointsFor += Number(s.homeScore);
+          home.setPointsAgainst += Number(s.awayScore);
+          away.setPointsFor += Number(s.awayScore);
+          away.setPointsAgainst += Number(s.homeScore);
+        }
+      }
+    }
 
     if (hs > as) {
       home.won += 1;
@@ -614,6 +630,9 @@ function computeStandings(event, teams, fixtures) {
     if (b.points !== a.points) return b.points - a.points;
     if (b.goalDifference !== a.goalDifference) return b.goalDifference - a.goalDifference;
     if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor;
+    const bSetPtDiff = (b.setPointsFor || 0) - (b.setPointsAgainst || 0);
+    const aSetPtDiff = (a.setPointsFor || 0) - (a.setPointsAgainst || 0);
+    if (bSetPtDiff !== aSetPtDiff) return bSetPtDiff - aSetPtDiff;
     return a.teamName.localeCompare(b.teamName);
   });
 

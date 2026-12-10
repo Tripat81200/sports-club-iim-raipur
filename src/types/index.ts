@@ -93,6 +93,13 @@ export interface MatchPlayerStat {
   points?: number;     // Badminton / TT / Volleyball / General
 }
 
+export interface SetScore {
+  setNumber: number;
+  homeScore: number | null;
+  awayScore: number | null;
+  completed?: boolean;
+}
+
 export interface Fixture {
   id: string;
   eventId: string;
@@ -108,6 +115,9 @@ export interface Fixture {
   status: 'scheduled' | 'live' | 'completed';
   homeScore: number | null;
   awayScore: number | null;
+  totalSets?: number;
+  currentSet?: number;
+  setScores?: SetScore[];
   playerOfTheMatch: PlayerOfTheMatch | null;
   playerStats?: MatchPlayerStat[];
   notes?: string;

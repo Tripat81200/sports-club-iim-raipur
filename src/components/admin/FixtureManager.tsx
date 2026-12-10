@@ -23,8 +23,9 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import * as XLSX from 'xlsx';
-import { Fixture, Team, TournamentEvent, TournamentFormat, MatchPlayerStat } from '../../types';
+import { Fixture, Team, TournamentEvent, TournamentFormat, MatchPlayerStat, SetScore } from '../../types';
 import { api } from '../../services/api';
+import { getSportConfig } from '../../utils/sportsConfig';
 
 interface FixtureManagerProps {
   currentEvent: TournamentEvent;
@@ -56,6 +57,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   const [isImportingExcel, setIsImportingExcel] = useState(false);
 
   // Manual Creation Modal State
+  const sportConfig = getSportConfig(currentEvent.sport, currentEvent.scoringRules);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newHomeTeamId, setNewHomeTeamId] = useState('');
   const [newAwayTeamId, setNewAwayTeamId] = useState('');
@@ -64,6 +66,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   const [newTime, setNewTime] = useState('17:00');
   const [newVenue, setNewVenue] = useState('Main Sports Complex - Ground A');
   const [newNotes, setNewNotes] = useState('');
+  const [newTotalSets, setNewTotalSets] = useState<number>(sportConfig.defaultNumSets || 3);
   const [isCreatingFixture, setIsCreatingFixture] = useState(false);
 
   // Edit & Result Logger Modal State
@@ -73,6 +76,10 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   const [editRoundName, setEditRoundName] = useState('');
   const [homeScore, setHomeScore] = useState<number | string>('');
   const [awayScore, setAwayScore] = useState<number | string>('');
+  const [useSetScoring, setUseSetScoring] = useState<boolean>(false);
+  const [totalSets, setTotalSets] = useState<number>(3);
+  const [currentSet, setCurrentSet] = useState<number>(1);
+  const [setScores, setSetScores] = useState<SetScore[]>([]);
   const [matchStatus, setMatchStatus] = useState<'scheduled' | 'live' | 'completed'>('scheduled');
   const [potmPlayerId, setPotmPlayerId] = useState<string>('');
   const [potmPerformance, setPotmPerformance] = useState('');
@@ -276,6 +283,18 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
         venueLocation: newVenue,
         status: 'scheduled',
         notes: newNotes,
+        ...(sportConfig.supportsSetScoring
+          ? {
+              totalSets: newTotalSets,
+              currentSet: 1,
+              setScores: Array.from({ length: newTotalSets }, (_, i) => ({
+                setNumber: i + 1,
+                homeScore: null,
+                awayScore: null,
+                completed: false,
+              })),
+            }
+          : {}),
       });
 
       setShowCreateModal(false);
@@ -289,6 +308,81 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     }
   };
 
+  // Set-Wise Scoring Helpers
+  const buildSetList = (count: number, existing: SetScore[] = []): SetScore[] => {
+    const safeCount = Math.max(1, Math.min(9, count || 3));
+    return Array.from({ length: safeCount }, (_, i) => {
+      const setNum = i + 1;
+      const found = existing.find((s) => s.setNumber === setNum);
+      return found
+        ? { ...found }
+        : { setNumber: setNum, homeScore: null, awayScore: null, completed: false };
+    });
+  };
+
+  const syncTotalsFromSets = (sets: SetScore[], status: 'scheduled' | 'live' | 'completed') => {
+    let hWins = 0;
+    let aWins = 0;
+    let hasScoredSet = false;
+
+    for (const s of sets) {
+      const hs = s.homeScore !== null && s.homeScore !== undefined ? Number(s.homeScore) : null;
+      const as = s.awayScore !== null && s.awayScore !== undefined ? Number(s.awayScore) : null;
+      if (hs === null || as === null) continue;
+      if (hs === 0 && as === 0 && !s.completed) continue;
+
+      hasScoredSet = true;
+      const countsAsFinished = status === 'completed' || Boolean(s.completed);
+      if (countsAsFinished) {
+        if (hs > as) hWins += 1;
+        else if (as > hs) aWins += 1;
+      }
+    }
+
+    if (hasScoredSet || status === 'live' || status === 'completed') {
+      setHomeScore(hWins);
+      setAwayScore(aWins);
+    }
+  };
+
+  const handleChangeTotalSets = (newCount: number) => {
+    const clamped = Math.max(1, Math.min(9, Number(newCount) || 1));
+    setTotalSets(clamped);
+    const resized = buildSetList(clamped, setScores);
+    setSetScores(resized);
+    if (currentSet > clamped) setCurrentSet(clamped);
+    syncTotalsFromSets(resized, matchStatus);
+  };
+
+  const handleUpdateSetPoint = (setNumber: number, side: 'home' | 'away', rawVal: string | number) => {
+    const parsed = rawVal === '' ? null : Math.max(0, Number(rawVal));
+    const updated = setScores.map((s) => {
+      if (s.setNumber !== setNumber) return s;
+      return {
+        ...s,
+        [side === 'home' ? 'homeScore' : 'awayScore']: parsed,
+      };
+    });
+    setSetScores(updated);
+    setCurrentSet(setNumber);
+    syncTotalsFromSets(updated, matchStatus);
+  };
+
+  const handleStepSetPoint = (setNumber: number, side: 'home' | 'away', delta: number) => {
+    const target = setScores.find((s) => s.setNumber === setNumber);
+    const currentVal = Number((side === 'home' ? target?.homeScore : target?.awayScore) ?? 0);
+    const nextVal = Math.max(0, currentVal + delta);
+    handleUpdateSetPoint(setNumber, side, nextVal);
+  };
+
+  const handleToggleSetCompleted = (setNumber: number) => {
+    const updated = setScores.map((s) =>
+      s.setNumber === setNumber ? { ...s, completed: !s.completed } : s
+    );
+    setSetScores(updated);
+    syncTotalsFromSets(updated, matchStatus);
+  };
+
   // Open Edit / Logger Modal
   const openEditModal = (f: Fixture) => {
     setActiveFixture(f);
@@ -297,6 +391,12 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     setEditRoundName(f.roundName);
     setHomeScore(f.homeScore !== null ? f.homeScore : '');
     setAwayScore(f.awayScore !== null ? f.awayScore : '');
+    const shouldUseSets = Boolean(sportConfig.supportsSetScoring || (f.setScores && f.setScores.length > 0));
+    const initialTotalSets = f.totalSets || (f.setScores && f.setScores.length) || sportConfig.defaultNumSets || 3;
+    setUseSetScoring(shouldUseSets);
+    setTotalSets(initialTotalSets);
+    setCurrentSet(f.currentSet || 1);
+    setSetScores(buildSetList(initialTotalSets, f.setScores || []));
     setMatchStatus(f.status);
     setPotmPlayerId(f.playerOfTheMatch?.playerId || '');
     setPotmPerformance(f.playerOfTheMatch?.performance || '');
@@ -393,6 +493,40 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
       // Filter out invalid/empty player stat entries
       const validPlayerStats = playerStats.filter((ps) => ps.playerId && ps.playerName);
 
+      // Compute final set-based scores if set-wise scoring is enabled
+      let finalHomeScore = homeScore !== '' ? Number(homeScore) : null;
+      let finalAwayScore = awayScore !== '' ? Number(awayScore) : null;
+      let cleanedSetScores: SetScore[] | undefined = undefined;
+
+      if (useSetScoring) {
+        cleanedSetScores = setScores.map((s) => ({
+          setNumber: s.setNumber,
+          homeScore: s.homeScore !== null && s.homeScore !== undefined ? Number(s.homeScore) : null,
+          awayScore: s.awayScore !== null && s.awayScore !== undefined ? Number(s.awayScore) : null,
+          completed: matchStatus === 'completed'
+            ? (s.homeScore !== null && s.awayScore !== null && (s.homeScore > 0 || s.awayScore > 0))
+            : Boolean(s.completed),
+        }));
+
+        // Recalculate sets won from finished sets if any set was scored
+        let hWins = 0;
+        let aWins = 0;
+        let anyScored = false;
+        for (const s of cleanedSetScores) {
+          if (s.homeScore !== null && s.awayScore !== null && (s.homeScore > 0 || s.awayScore > 0 || s.completed)) {
+            anyScored = true;
+            if (matchStatus === 'completed' || s.completed) {
+              if (s.homeScore > s.awayScore) hWins += 1;
+              else if (s.awayScore > s.homeScore) aWins += 1;
+            }
+          }
+        }
+        if (anyScored && (finalHomeScore === null || finalAwayScore === null || matchStatus === 'completed' || cleanedSetScores.some((s) => s.completed))) {
+          finalHomeScore = hWins;
+          finalAwayScore = aWins;
+        }
+      }
+
       await api.updateFixture(activeFixture.id, {
         homeTeamId: editHomeTeamId,
         awayTeamId: editAwayTeamId,
@@ -400,8 +534,15 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
         awayTeamName: aTeamObj?.name || activeFixture.awayTeamName,
         roundName: editRoundName || activeFixture.roundName,
         status: matchStatus,
-        homeScore: homeScore !== '' ? Number(homeScore) : null,
-        awayScore: awayScore !== '' ? Number(awayScore) : null,
+        homeScore: finalHomeScore,
+        awayScore: finalAwayScore,
+        ...(useSetScoring
+          ? {
+              totalSets,
+              currentSet,
+              setScores: cleanedSetScores,
+            }
+          : {}),
         playerOfTheMatch: potmObj,
         playerStats: validPlayerStats,
         notes: matchNotes,
@@ -575,6 +716,26 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                       </span>
                     </div>
 
+                    {/* Set-by-Set Score Pills (if set scoring is used) */}
+                    {fixture.setScores && fixture.setScores.some((s) => s.homeScore !== null && s.awayScore !== null) && (
+                      <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                        {fixture.setScores
+                          .filter((s) => s.homeScore !== null && s.awayScore !== null)
+                          .map((s) => (
+                            <span
+                              key={s.setNumber}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                isLive && fixture.currentSet === s.setNumber && !s.completed
+                                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                  : 'bg-slate-950 text-slate-300 border-slate-800'
+                              }`}
+                            >
+                              S{s.setNumber}: {s.homeScore}-{s.awayScore}
+                            </span>
+                          ))}
+                      </div>
+                    )}
+
                     {fixture.playerOfTheMatch && (
                       <div className="mt-1 text-center text-[11px] text-amber-400 font-semibold flex items-center justify-center gap-1">
                         <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
@@ -704,6 +865,42 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
+
+              {/* Number of Sets (for Set-based sports like Volleyball, Badminton, TT, Tennis) */}
+              {sportConfig.supportsSetScoring && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Number of {sportConfig.setUnitLabel || 'Set'}s for this Match
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(sportConfig.allowedSetCounts || [1, 3, 5]).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setNewTotalSets(n)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                          newTotalSets === n
+                            ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                        }`}
+                      >
+                        Best of {n}
+                      </button>
+                    ))}
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <span className="text-[11px] text-slate-400">Custom:</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="9"
+                        value={newTotalSets}
+                        onChange={(e) => setNewTotalSets(Math.max(1, Math.min(9, Number(e.target.value) || 1)))}
+                        className="w-14 bg-slate-950 border border-slate-800 rounded-xl px-2 py-1 text-center text-xs font-bold text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Date, Time, Venue */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -867,7 +1064,10 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                     <button
                       key={st}
                       type="button"
-                      onClick={() => setMatchStatus(st)}
+                      onClick={() => {
+                        setMatchStatus(st);
+                        if (useSetScoring) syncTotalsFromSets(setScores, st);
+                      }}
                       className={`py-2 rounded-xl text-xs font-bold capitalize transition-all border ${
                         matchStatus === st
                           ? st === 'live'
@@ -884,36 +1084,241 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                 </div>
               </div>
 
-              {/* Score Input */}
-              <div className="grid grid-cols-2 gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+              {/* Scoring Mode Toggle (Set-Wise vs Single Score) */}
+              <div className="flex items-center justify-between bg-slate-950/70 px-3.5 py-2.5 rounded-xl border border-slate-800">
                 <div>
-                  <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5 truncate">
-                    {homeTeam?.name || 'Home Team'}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Score"
-                    value={homeScore}
-                    onChange={(e) => setHomeScore(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-emerald-500"
-                  />
+                  <span className="text-xs font-bold text-slate-200 block">
+                    Set-Wise Scoring ({sportConfig.setUnitLabel || 'Set'} by {sportConfig.setUnitLabel || 'Set'})
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    Configure number of sets for this match &amp; score each set individually
+                  </span>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5 truncate text-right">
-                    {awayTeam?.name || 'Away Team'}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Score"
-                    value={awayScore}
-                    onChange={(e) => setAwayScore(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !useSetScoring;
+                    setUseSetScoring(next);
+                    if (next && setScores.length === 0) {
+                      const list = buildSetList(totalSets, []);
+                      setSetScores(list);
+                    }
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-black border transition-all ${
+                    useSetScoring
+                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                      : 'bg-slate-900 text-slate-400 border-slate-700'
+                  }`}
+                >
+                  {useSetScoring ? 'ON' : 'OFF'}
+                </button>
               </div>
+
+              {/* Set-Wise Scoreboard OR Single Score Input */}
+              {useSetScoring ? (
+                <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-4">
+                  {/* Number of Sets Selector for this match */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                    <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                      Sets in Match
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[1, 3, 5, 7].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => handleChangeTotalSets(n)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                            totalSets === n
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                              : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                          }`}
+                        >
+                          Best of {n}
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min="1"
+                        max="9"
+                        title="Custom number of sets (1-9)"
+                        value={totalSets}
+                        onChange={(e) => handleChangeTotalSets(Number(e.target.value))}
+                        className="w-12 bg-slate-900 border border-slate-700 rounded-lg py-1 text-center text-xs font-bold text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quick Set Selector Pills */}
+                  <div>
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      Select {sportConfig.setUnitLabel || 'Set'} to Score
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {setScores.map((s) => {
+                        const isActive = currentSet === s.setNumber;
+                        const isDone = matchStatus === 'completed'
+                          ? (s.homeScore !== null && s.awayScore !== null && s.homeScore !== s.awayScore)
+                          : Boolean(s.completed);
+                        return (
+                          <button
+                            key={s.setNumber}
+                            type="button"
+                            onClick={() => setCurrentSet(s.setNumber)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                              isActive
+                                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                                : isDone
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                            }`}
+                          >
+                            <span>Set {s.setNumber}</span>
+                            {s.homeScore !== null && s.awayScore !== null && (
+                              <span className="font-mono text-[10px] opacity-85">
+                                ({s.homeScore}-{s.awayScore})
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Active Set Scoring Card */}
+                  {(() => {
+                    const activeSetObj = setScores.find((s) => s.setNumber === currentSet) || setScores[0];
+                    if (!activeSetObj) return null;
+                    return (
+                      <div className="p-3.5 rounded-xl bg-slate-900/90 border border-amber-500/30 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-amber-400 uppercase tracking-wider">
+                            Scoring {sportConfig.setUnitLabel || 'Set'} {activeSetObj.setNumber} of {totalSets}
+                          </span>
+                          {matchStatus !== 'completed' && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSetCompleted(activeSetObj.setNumber)}
+                              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                                activeSetObj.completed
+                                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                  : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-emerald-500/50'
+                              }`}
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>{activeSetObj.completed ? 'Set Completed' : 'Mark Set Done'}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          {/* Home Set Score */}
+                          <div>
+                            <label className="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider mb-1 truncate">
+                              {homeTeam?.name || 'Home Team'}
+                            </label>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleStepSetPoint(activeSetObj.setNumber, 'home', -1)}
+                                className="w-8 h-10 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 hover:text-white font-black text-base shrink-0"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={activeSetObj.homeScore ?? ''}
+                                onChange={(e) => handleUpdateSetPoint(activeSetObj.setNumber, 'home', e.target.value)}
+                                className="w-full bg-slate-950 border border-slate-700 rounded-xl py-1.5 text-center font-mono font-black text-xl text-white focus:outline-none focus:border-emerald-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleStepSetPoint(activeSetObj.setNumber, 'home', 1)}
+                                className="w-8 h-10 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 font-black text-base shrink-0"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Away Set Score */}
+                          <div>
+                            <label className="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider mb-1 truncate text-right">
+                              {awayTeam?.name || 'Away Team'}
+                            </label>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleStepSetPoint(activeSetObj.setNumber, 'away', -1)}
+                                className="w-8 h-10 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 hover:text-white font-black text-base shrink-0"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={activeSetObj.awayScore ?? ''}
+                                onChange={(e) => handleUpdateSetPoint(activeSetObj.setNumber, 'away', e.target.value)}
+                                className="w-full bg-slate-950 border border-slate-700 rounded-xl py-1.5 text-center font-mono font-black text-xl text-white focus:outline-none focus:border-emerald-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleStepSetPoint(activeSetObj.setNumber, 'away', 1)}
+                                className="w-8 h-10 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 font-black text-base shrink-0"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Total Sets Won Summary */}
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+                    <span className="text-slate-400 font-semibold">
+                      Match Score (Sets Won):
+                    </span>
+                    <span className="font-mono font-black text-base text-emerald-400">
+                      {homeTeam?.name || 'Home'} {homeScore !== '' ? homeScore : 0} : {awayScore !== '' ? awayScore : 0} {awayTeam?.name || 'Away'}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                  <div>
+                    <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5 truncate">
+                      {homeTeam?.name || 'Home Team'}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Score"
+                      value={homeScore}
+                      onChange={(e) => setHomeScore(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5 truncate text-right">
+                      {awayTeam?.name || 'Away Team'}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Score"
+                      value={awayScore}
+                      onChange={(e) => setAwayScore(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl py-2.5 text-center font-mono font-black text-2xl text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Player of the Match Selection */}
               <div>

@@ -1,7 +1,7 @@
 import { ScoringRules, StandingsRow } from '../types';
 
 export interface SportTableConfig {
-  sportKey: 'football' | 'basketball' | 'cricket' | 'volleyball' | 'badminton' | 'table_tennis' | 'chess' | 'general';
+  sportKey: 'football' | 'basketball' | 'cricket' | 'volleyball' | 'badminton' | 'table_tennis' | 'tennis' | 'chess' | 'general';
   scoreForLabel: string;
   scoreAgainstLabel: string;
   scoreDiffLabel: string;
@@ -19,6 +19,10 @@ export interface SportTableConfig {
   playedLabel: string;
   wonLabel: string;
   lostLabel: string;
+  supportsSetScoring?: boolean;
+  setUnitLabel?: string;
+  defaultNumSets?: number;
+  allowedSetCounts?: number[];
 }
 
 /**
@@ -85,20 +89,20 @@ export function getSportConfig(
     };
   }
 
-  // 3. VOLLEYBALL
-  if (s.includes('volley')) {
+  // 3. VOLLEYBALL (and Throwball)
+  if (s.includes('volley') || s.includes('throwball')) {
     const showDraws = allowsDrawPoints || hasRecordedDraws;
     return {
       sportKey: 'volleyball',
-      scoreForLabel: 'PF',
-      scoreAgainstLabel: 'PA',
-      scoreDiffLabel: 'PD',
-      scoreForTitle: 'Points For (Points Scored)',
-      scoreAgainstTitle: 'Points Against (Points Conceded)',
-      scoreDiffTitle: 'Point Difference (PD = PF - PA)',
-      scoreUnit: 'Points',
-      scoreUnitShort: 'Pts',
-      tieBreakerText: 'Tie-breaker: Set Ratio & Point Difference',
+      scoreForLabel: 'SF',
+      scoreAgainstLabel: 'SA',
+      scoreDiffLabel: 'SD',
+      scoreForTitle: 'Sets For (Sets Won)',
+      scoreAgainstTitle: 'Sets Against (Sets Lost)',
+      scoreDiffTitle: 'Set Difference (SD = SF - SA)',
+      scoreUnit: 'Sets',
+      scoreUnitShort: 'Sets',
+      tieBreakerText: 'Tie-breaker: Set Difference (SD) & Set Point Difference',
       topScorerTitle: 'Leading Spiker • Top Scorer',
       topScorerAwardEmoji: '🏐',
       topScorerPlaceholder: 'Points',
@@ -107,6 +111,10 @@ export function getSportConfig(
       playedLabel: 'P',
       wonLabel: 'W',
       lostLabel: 'L',
+      supportsSetScoring: true,
+      setUnitLabel: 'Set',
+      defaultNumSets: 3,
+      allowedSetCounts: [1, 3, 5],
     };
   }
 
@@ -115,15 +123,15 @@ export function getSportConfig(
     const showDraws = allowsDrawPoints || hasRecordedDraws;
     return {
       sportKey: 'badminton',
-      scoreForLabel: 'PF',
-      scoreAgainstLabel: 'PA',
-      scoreDiffLabel: 'PD',
-      scoreForTitle: 'Points For',
-      scoreAgainstTitle: 'Points Against',
-      scoreDiffTitle: 'Point Difference (PD = PF - PA)',
-      scoreUnit: 'Points',
-      scoreUnitShort: 'Pts',
-      tieBreakerText: 'Tie-breaker: Point Difference (PD = PF - PA)',
+      scoreForLabel: 'SF',
+      scoreAgainstLabel: 'SA',
+      scoreDiffLabel: 'SD',
+      scoreForTitle: 'Sets / Games Won',
+      scoreAgainstTitle: 'Sets / Games Lost',
+      scoreDiffTitle: 'Set Difference (SD = SF - SA)',
+      scoreUnit: 'Sets',
+      scoreUnitShort: 'Sets',
+      tieBreakerText: 'Tie-breaker: Set Difference (SD) & Point Difference',
       topScorerTitle: 'Tournament MVP • Top Performer',
       topScorerAwardEmoji: '🏸',
       topScorerPlaceholder: 'Points',
@@ -132,23 +140,27 @@ export function getSportConfig(
       playedLabel: 'P',
       wonLabel: 'W',
       lostLabel: 'L',
+      supportsSetScoring: true,
+      setUnitLabel: 'Set',
+      defaultNumSets: 3,
+      allowedSetCounts: [1, 3, 5],
     };
   }
 
   // 5. TABLE TENNIS
-  if (s.includes('table') || s.includes('tt')) {
+  if (s.includes('table') || s === 'tt' || s.includes('ping')) {
     const showDraws = allowsDrawPoints || hasRecordedDraws;
     return {
       sportKey: 'table_tennis',
-      scoreForLabel: 'PF',
-      scoreAgainstLabel: 'PA',
-      scoreDiffLabel: 'PD',
-      scoreForTitle: 'Points For',
-      scoreAgainstTitle: 'Points Against',
-      scoreDiffTitle: 'Point Difference (PD = PF - PA)',
-      scoreUnit: 'Points',
-      scoreUnitShort: 'Pts',
-      tieBreakerText: 'Tie-breaker: Point Difference (PD = PF - PA)',
+      scoreForLabel: 'SF',
+      scoreAgainstLabel: 'SA',
+      scoreDiffLabel: 'SD',
+      scoreForTitle: 'Sets / Games Won',
+      scoreAgainstTitle: 'Sets / Games Lost',
+      scoreDiffTitle: 'Set Difference (SD = SF - SA)',
+      scoreUnit: 'Sets',
+      scoreUnitShort: 'Sets',
+      tieBreakerText: 'Tie-breaker: Set Difference (SD) & Point Difference',
       topScorerTitle: 'Tournament MVP • Top Performer',
       topScorerAwardEmoji: '🏓',
       topScorerPlaceholder: 'Points',
@@ -157,6 +169,39 @@ export function getSportConfig(
       playedLabel: 'P',
       wonLabel: 'W',
       lostLabel: 'L',
+      supportsSetScoring: true,
+      setUnitLabel: 'Set',
+      defaultNumSets: 3,
+      allowedSetCounts: [1, 3, 5, 7],
+    };
+  }
+
+  // 5b. TENNIS / SQUASH / PICKLEBALL
+  if (s.includes('tennis') || s.includes('squash') || s.includes('pickle')) {
+    const showDraws = allowsDrawPoints || hasRecordedDraws;
+    return {
+      sportKey: 'tennis',
+      scoreForLabel: 'SF',
+      scoreAgainstLabel: 'SA',
+      scoreDiffLabel: 'SD',
+      scoreForTitle: 'Sets Won',
+      scoreAgainstTitle: 'Sets Lost',
+      scoreDiffTitle: 'Set Difference (SD = SF - SA)',
+      scoreUnit: 'Sets',
+      scoreUnitShort: 'Sets',
+      tieBreakerText: 'Tie-breaker: Set Difference (SD) & Game Difference',
+      topScorerTitle: 'Tournament MVP • Top Performer',
+      topScorerAwardEmoji: '🎾',
+      topScorerPlaceholder: 'Points',
+      showDraws,
+      drawLabel: 'D',
+      playedLabel: 'P',
+      wonLabel: 'W',
+      lostLabel: 'L',
+      supportsSetScoring: true,
+      setUnitLabel: 'Set',
+      defaultNumSets: 3,
+      allowedSetCounts: [1, 3, 5],
     };
   }
 

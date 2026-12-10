@@ -117,6 +117,25 @@ export const HeroTicker: React.FC<HeroTickerProps> = ({ event, fixtures, onSelec
                 </div>
               </div>
 
+              {liveMatch.setScores && liveMatch.setScores.some((s) => s.homeScore !== null && s.awayScore !== null) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {liveMatch.setScores
+                    .filter((s) => s.homeScore !== null && s.awayScore !== null)
+                    .map((s) => (
+                      <span
+                        key={s.setNumber}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                          liveMatch.currentSet === s.setNumber && !s.completed
+                            ? 'bg-rose-500/20 text-rose-200 border-rose-500/40'
+                            : 'bg-slate-950 text-slate-300 border-slate-800'
+                        }`}
+                      >
+                        S{s.setNumber}: {s.homeScore}-{s.awayScore}
+                      </span>
+                    ))}
+                </div>
+              )}
+
               <div className="mt-3 pt-3 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
                 <span>📍 {liveMatch.venueLocation}</span>
                 {liveMatch.notes && <span className="text-amber-400 font-medium">{liveMatch.notes}</span>}

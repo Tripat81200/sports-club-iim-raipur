@@ -51,8 +51,12 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
 
   const handleShare = (f: Fixture) => {
     let shareText = '';
+    const scoredSets = (f.setScores || []).filter((s) => s.homeScore !== null && s.awayScore !== null);
+    const setsText = scoredSets.length > 0
+      ? ` (${scoredSets.map((s) => `${s.homeScore}-${s.awayScore}`).join(', ')})`
+      : '';
     if (f.status === 'completed') {
-      shareText = `🏆 Sports Club IIM Raipur | Result: ${f.homeTeamName} ${f.homeScore} : ${f.awayScore} ${f.awayTeamName}${
+      shareText = `🏆 Sports Club IIM Raipur | Result: ${f.homeTeamName} ${f.homeScore} : ${f.awayScore} ${f.awayTeamName}${setsText}${
         f.playerOfTheMatch ? ` (POTM: ${f.playerOfTheMatch.playerName})` : ''
       }`;
     } else {
@@ -258,6 +262,40 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Set-by-Set Breakdown Pills */}
+                {fixture.setScores && fixture.setScores.some((s) => s.homeScore !== null && s.awayScore !== null) ? (
+                  <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                    {fixture.totalSets && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+                        Bo{fixture.totalSets}:
+                      </span>
+                    )}
+                    {fixture.setScores
+                      .filter((s) => s.homeScore !== null && s.awayScore !== null)
+                      .map((s) => {
+                        const isLiveSet = isLive && fixture.currentSet === s.setNumber && !s.completed;
+                        return (
+                          <span
+                            key={s.setNumber}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border ${
+                              isLiveSet
+                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse'
+                                : 'bg-slate-900 text-slate-300 border-slate-800'
+                            }`}
+                          >
+                            S{s.setNumber}: {s.homeScore}-{s.awayScore}
+                          </span>
+                        );
+                      })}
+                  </div>
+                ) : fixture.totalSets ? (
+                  <div className="mb-3">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-slate-400 border border-slate-800">
+                      Best of {fixture.totalSets} Sets
+                    </span>
+                  </div>
+                ) : null}
 
                 {/* Player of the Match Banner */}
                 {fixture.playerOfTheMatch && (
