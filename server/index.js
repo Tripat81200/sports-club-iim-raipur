@@ -21,11 +21,28 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
+// Health check endpoint (responds immediately for Render readiness/liveness probes)
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', mongoConnected: isMongoConnected });
+});
+
+// Briefly wait (up to 2.5s) for initial MongoDB sync on cold start before falling back to local store
+app.use('/api', async (req, res, next) => {
+  if (req.path !== '/storage-status' && mongoInitialSyncPromise) {
+    await Promise.race([
+      mongoInitialSyncPromise,
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
+  }
+  next();
+});
+
 // In-memory cache for ultra-fast sync reads & writes
 let memoryDb = null;
 let mongoClient = null;
 let mongoCollection = null;
 let isMongoConnected = false;
+let mongoInitialSyncPromise = null;
 
 function initLocalDb() {
   try {
@@ -48,7 +65,9 @@ async function initMongoDB() {
   try {
     console.log('[Storage] Connecting to MongoDB Atlas...');
     mongoClient = new MongoClient(uri, {
-      serverSelectionTimeoutMS: 10000,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
+      socketTimeoutMS: 10000,
     });
     await mongoClient.connect();
     const db = mongoClient.db('iimr_sports');
@@ -1272,10 +1291,15 @@ if (fs.existsSync(DIST_DIR)) {
   });
 }
 
-async function startServer() {
-  await initMongoDB();
-  app.listen(PORT, () => {
-    console.log(`Sports Club IIM Raipur API & Web running on http://localhost:${PORT}`);
+function startServer() {
+  // Bind HTTP port immediately so Render never stalls on the loading screen
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Sports Club IIM Raipur API & Web running on http://0.0.0.0:${PORT}`);
+  });
+
+  // Connect and sync MongoDB Atlas asynchronously in the background
+  mongoInitialSyncPromise = initMongoDB().finally(() => {
+    mongoInitialSyncPromise = null;
   });
 }
 startServer();
