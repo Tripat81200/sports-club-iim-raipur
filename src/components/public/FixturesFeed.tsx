@@ -56,9 +56,20 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
       ? ` (${scoredSets.map((s) => `${s.homeScore}-${s.awayScore}`).join(', ')})`
       : '';
     if (f.status === 'completed') {
-      shareText = `🏆 Sports Club IIM Raipur | Result: ${f.homeTeamName} ${f.homeScore} : ${f.awayScore} ${f.awayTeamName}${setsText}${
-        f.playerOfTheMatch ? ` (POTM: ${f.playerOfTheMatch.playerName})` : ''
-      }`;
+      if (f.homeScore === null && f.awayScore === null) {
+        const resultLabel = f.isDraw
+          ? `${f.homeTeamName} vs ${f.awayTeamName} (Match Drawn)`
+          : f.winnerTeamId === f.homeTeamId
+          ? `${f.homeTeamName} defeated ${f.awayTeamName}`
+          : `${f.awayTeamName} defeated ${f.homeTeamName}`;
+        shareText = `🏆 Sports Club IIM Raipur | Result: ${resultLabel}${
+          f.playerOfTheMatch ? ` (POTM: ${f.playerOfTheMatch.playerName})` : ''
+        }`;
+      } else {
+        shareText = `🏆 Sports Club IIM Raipur | Result: ${f.homeTeamName} ${f.homeScore} : ${f.awayScore} ${f.awayTeamName}${setsText}${
+          f.playerOfTheMatch ? ` (POTM: ${f.playerOfTheMatch.playerName})` : ''
+        }`;
+      }
     } else {
       shareText = `🔥 Sports Club IIM Raipur | Matchup: ${f.homeTeamName} vs ${f.awayTeamName} on ${f.scheduledDate} at ${f.scheduledTime} (${f.venueLocation})`;
     }
@@ -154,8 +165,9 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
           {filtered.map((fixture) => {
             const isLive = fixture.status === 'live';
             const isCompleted = fixture.status === 'completed';
-            const homeWon = isCompleted && (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0);
-            const awayWon = isCompleted && (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0);
+            const isWinnerOnly = isCompleted && fixture.homeScore === null && fixture.awayScore === null;
+            const homeWon = isCompleted && (isWinnerOnly ? fixture.winnerTeamId === fixture.homeTeamId : (fixture.homeScore ?? 0) > (fixture.awayScore ?? 0));
+            const awayWon = isCompleted && (isWinnerOnly ? fixture.winnerTeamId === fixture.awayTeamId : (fixture.awayScore ?? 0) > (fixture.homeScore ?? 0));
 
             return (
               <div
@@ -223,7 +235,17 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
                     </div>
 
                     <div className="shrink-0 font-mono font-black text-lg">
-                      {isCompleted || isLive ? (
+                      {isWinnerOnly ? (
+                        homeWon ? (
+                          <span className="px-2 py-0.5 rounded-md text-xs font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                            WIN
+                          </span>
+                        ) : fixture.isDraw ? (
+                          <span className="text-xs font-bold text-amber-400">DRAW</span>
+                        ) : (
+                          <span className="text-xs font-semibold text-slate-500">-</span>
+                        )
+                      ) : isCompleted || isLive ? (
                         <span className={homeWon ? 'text-emerald-400' : 'text-slate-200'}>
                           {fixture.homeScore ?? 0}
                         </span>
@@ -252,7 +274,17 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
                     </div>
 
                     <div className="shrink-0 font-mono font-black text-lg">
-                      {isCompleted || isLive ? (
+                      {isWinnerOnly ? (
+                        awayWon ? (
+                          <span className="px-2 py-0.5 rounded-md text-xs font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                            WIN
+                          </span>
+                        ) : fixture.isDraw ? (
+                          <span className="text-xs font-bold text-amber-400">DRAW</span>
+                        ) : (
+                          <span className="text-xs font-semibold text-slate-500">-</span>
+                        )
+                      ) : isCompleted || isLive ? (
                         <span className={awayWon ? 'text-emerald-400' : 'text-slate-200'}>
                           {fixture.awayScore ?? 0}
                         </span>

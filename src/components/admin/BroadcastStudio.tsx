@@ -180,9 +180,13 @@ export const BroadcastStudio: React.FC<BroadcastStudioProps> = ({
                       {f.homeTeamName} vs {f.awayTeamName}
                     </div>
 
-                    {isCompleted && f.homeScore !== null && (
+                    {isCompleted && (f.homeScore !== null || f.winnerTeamId || f.isDraw) && (
                       <div className="text-[11px] text-emerald-400 font-mono font-bold mt-1">
-                        Result: {f.homeScore} : {f.awayScore}
+                        {f.homeScore !== null && f.awayScore !== null
+                          ? `Result: ${f.homeScore} : ${f.awayScore}`
+                          : f.isDraw
+                          ? 'Result: Draw / Tie'
+                          : `Winner: ${f.winnerTeamId === f.homeTeamId ? f.homeTeamName : f.awayTeamName}`}
                       </div>
                     )}
                   </div>

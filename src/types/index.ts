@@ -115,6 +115,8 @@ export interface Fixture {
   status: 'scheduled' | 'live' | 'completed';
   homeScore: number | null;
   awayScore: number | null;
+  winnerTeamId?: string | null;
+  isDraw?: boolean;
   totalSets?: number;
   currentSet?: number;
   setScores?: SetScore[];

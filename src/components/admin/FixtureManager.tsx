@@ -76,6 +76,9 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   const [editRoundName, setEditRoundName] = useState('');
   const [homeScore, setHomeScore] = useState<number | string>('');
   const [awayScore, setAwayScore] = useState<number | string>('');
+  const [winnerOnlyMode, setWinnerOnlyMode] = useState<boolean>(false);
+  const [winnerTeamId, setWinnerTeamId] = useState<string>('');
+  const [isDrawResult, setIsDrawResult] = useState<boolean>(false);
   const [useSetScoring, setUseSetScoring] = useState<boolean>(false);
   const [totalSets, setTotalSets] = useState<number>(3);
   const [currentSet, setCurrentSet] = useState<number>(1);
@@ -391,6 +394,10 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     setEditRoundName(f.roundName);
     setHomeScore(f.homeScore !== null ? f.homeScore : '');
     setAwayScore(f.awayScore !== null ? f.awayScore : '');
+    const isWinnerOnly = f.status === 'completed' && f.homeScore === null && f.awayScore === null && Boolean(f.winnerTeamId || f.isDraw);
+    setWinnerOnlyMode(isWinnerOnly);
+    setWinnerTeamId(f.winnerTeamId || '');
+    setIsDrawResult(Boolean(f.isDraw));
     const shouldUseSets = Boolean(sportConfig.supportsSetScoring || (f.setScores && f.setScores.length > 0));
     const initialTotalSets = f.totalSets || (f.setScores && f.setScores.length) || sportConfig.defaultNumSets || 3;
     setUseSetScoring(shouldUseSets);
@@ -497,33 +504,52 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
       let finalHomeScore = homeScore !== '' ? Number(homeScore) : null;
       let finalAwayScore = awayScore !== '' ? Number(awayScore) : null;
       let cleanedSetScores: SetScore[] | undefined = undefined;
+      let resolvedWinnerTeamId: string | null = null;
+      let resolvedIsDraw = false;
 
-      if (useSetScoring) {
-        cleanedSetScores = setScores.map((s) => ({
-          setNumber: s.setNumber,
-          homeScore: s.homeScore !== null && s.homeScore !== undefined ? Number(s.homeScore) : null,
-          awayScore: s.awayScore !== null && s.awayScore !== undefined ? Number(s.awayScore) : null,
-          completed: matchStatus === 'completed'
-            ? (s.homeScore !== null && s.awayScore !== null && (s.homeScore > 0 || s.awayScore > 0))
-            : Boolean(s.completed),
-        }));
+      if (winnerOnlyMode) {
+        if (!winnerTeamId && !isDrawResult) {
+          setIsSavingMatch(false);
+          return alert('Please select the winning team or Draw / Tie.');
+        }
+        finalHomeScore = null;
+        finalAwayScore = null;
+        resolvedWinnerTeamId = isDrawResult ? null : winnerTeamId;
+        resolvedIsDraw = isDrawResult;
+      } else {
+        if (useSetScoring) {
+          cleanedSetScores = setScores.map((s) => ({
+            setNumber: s.setNumber,
+            homeScore: s.homeScore !== null && s.homeScore !== undefined ? Number(s.homeScore) : null,
+            awayScore: s.awayScore !== null && s.awayScore !== undefined ? Number(s.awayScore) : null,
+            completed: matchStatus === 'completed'
+              ? (s.homeScore !== null && s.awayScore !== null && (s.homeScore > 0 || s.awayScore > 0))
+              : Boolean(s.completed),
+          }));
 
-        // Recalculate sets won from finished sets if any set was scored
-        let hWins = 0;
-        let aWins = 0;
-        let anyScored = false;
-        for (const s of cleanedSetScores) {
-          if (s.homeScore !== null && s.awayScore !== null && (s.homeScore > 0 || s.awayScore > 0 || s.completed)) {
-            anyScored = true;
-            if (matchStatus === 'completed' || s.completed) {
-              if (s.homeScore > s.awayScore) hWins += 1;
-              else if (s.awayScore > s.homeScore) aWins += 1;
+          // Recalculate sets won from finished sets if any set was scored
+          let hWins = 0;
+          let aWins = 0;
+          let anyScored = false;
+          for (const s of cleanedSetScores) {
+            if (s.homeScore !== null && s.awayScore !== null && (s.homeScore > 0 || s.awayScore > 0 || s.completed)) {
+              anyScored = true;
+              if (matchStatus === 'completed' || s.completed) {
+                if (s.homeScore > s.awayScore) hWins += 1;
+                else if (s.awayScore > s.homeScore) aWins += 1;
+              }
             }
           }
+          if (anyScored && (finalHomeScore === null || finalAwayScore === null || matchStatus === 'completed' || cleanedSetScores.some((s) => s.completed))) {
+            finalHomeScore = hWins;
+            finalAwayScore = aWins;
+          }
         }
-        if (anyScored && (finalHomeScore === null || finalAwayScore === null || matchStatus === 'completed' || cleanedSetScores.some((s) => s.completed))) {
-          finalHomeScore = hWins;
-          finalAwayScore = aWins;
+
+        if (matchStatus === 'completed' && finalHomeScore !== null && finalAwayScore !== null) {
+          if (finalHomeScore > finalAwayScore) resolvedWinnerTeamId = editHomeTeamId;
+          else if (finalAwayScore > finalHomeScore) resolvedWinnerTeamId = editAwayTeamId;
+          else resolvedIsDraw = true;
         }
       }
 
@@ -533,10 +559,12 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
         homeTeamName: hTeamObj?.name || activeFixture.homeTeamName,
         awayTeamName: aTeamObj?.name || activeFixture.awayTeamName,
         roundName: editRoundName || activeFixture.roundName,
-        status: matchStatus,
+        status: winnerOnlyMode ? 'completed' : matchStatus,
         homeScore: finalHomeScore,
         awayScore: finalAwayScore,
-        ...(useSetScoring
+        winnerTeamId: resolvedWinnerTeamId,
+        isDraw: resolvedIsDraw,
+        ...(useSetScoring && !winnerOnlyMode
           ? {
               totalSets,
               currentSet,
@@ -705,13 +733,23 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                   {/* Center: Teams & Scores */}
                   <div className="flex-1 max-w-md">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-bold text-white truncate max-w-[160px]">
+                      <span className={`font-bold truncate max-w-[160px] ${
+                        isCompleted && fixture.winnerTeamId === fixture.homeTeamId ? 'text-emerald-400' : 'text-white'
+                      }`}>
                         {fixture.homeTeamName}
                       </span>
                       <span className="font-mono font-black text-base text-emerald-400 px-3">
-                        {isCompleted || isLive ? `${fixture.homeScore ?? 0} : ${fixture.awayScore ?? 0}` : 'vs'}
+                        {isCompleted && fixture.homeScore === null && fixture.awayScore === null
+                          ? fixture.isDraw
+                            ? 'DRAW'
+                            : 'WON'
+                          : isCompleted || isLive
+                          ? `${fixture.homeScore ?? 0} : ${fixture.awayScore ?? 0}`
+                          : 'vs'}
                       </span>
-                      <span className="font-bold text-white truncate max-w-[160px] text-right">
+                      <span className={`font-bold truncate max-w-[160px] text-right ${
+                        isCompleted && fixture.winnerTeamId === fixture.awayTeamId ? 'text-emerald-400' : 'text-white'
+                      }`}>
                         {fixture.awayTeamName}
                       </span>
                     </div>
@@ -1084,38 +1122,142 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                 </div>
               </div>
 
-              {/* Scoring Mode Toggle (Set-Wise vs Single Score) */}
-              <div className="flex items-center justify-between bg-slate-950/70 px-3.5 py-2.5 rounded-xl border border-slate-800">
-                <div>
-                  <span className="text-xs font-bold text-slate-200 block">
-                    Set-Wise Scoring ({sportConfig.setUnitLabel || 'Set'} by {sportConfig.setUnitLabel || 'Set'})
-                  </span>
-                  <span className="text-[10px] text-slate-400">
-                    Configure number of sets for this match &amp; score each set individually
-                  </span>
+              {/* Result Entry Mode: Scores vs Winner Only (No Score) */}
+              <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-slate-200 block">
+                      Result Entry Mode
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Record full scores or just declare the match winner without scores
+                    </span>
+                  </div>
+                  <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setWinnerOnlyMode(false)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                        !winnerOnlyMode
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Enter Scores
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWinnerOnlyMode(true);
+                        setMatchStatus('completed');
+                      }}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                        winnerOnlyMode
+                          ? 'bg-amber-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Winner Only
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !useSetScoring;
-                    setUseSetScoring(next);
-                    if (next && setScores.length === 0) {
-                      const list = buildSetList(totalSets, []);
-                      setSetScores(list);
-                    }
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-black border transition-all ${
-                    useSetScoring
-                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
-                      : 'bg-slate-900 text-slate-400 border-slate-700'
-                  }`}
-                >
-                  {useSetScoring ? 'ON' : 'OFF'}
-                </button>
+
+                {!winnerOnlyMode && (
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-800/70">
+                    <div>
+                      <span className="text-xs font-bold text-slate-300 block">
+                        Set-Wise Scoring ({sportConfig.setUnitLabel || 'Set'} by {sportConfig.setUnitLabel || 'Set'})
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        Configure number of sets for this match &amp; score each set individually
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !useSetScoring;
+                        setUseSetScoring(next);
+                        if (next && setScores.length === 0) {
+                          const list = buildSetList(totalSets, []);
+                          setSetScores(list);
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-lg text-xs font-black border transition-all ${
+                        useSetScoring
+                          ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                          : 'bg-slate-900 text-slate-400 border-slate-700'
+                      }`}
+                    >
+                      {useSetScoring ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Set-Wise Scoreboard OR Single Score Input */}
-              {useSetScoring ? (
+              {/* Winner-Only Picker OR Set-Wise Scoreboard OR Single Score Input */}
+              {winnerOnlyMode ? (
+                <div className="bg-slate-950 p-4 rounded-2xl border border-amber-500/30 space-y-3">
+                  <div className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5" />
+                    <span>Select Match Winner (Scores Not Recorded)</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWinnerTeamId(editHomeTeamId);
+                        setIsDrawResult(false);
+                        setMatchStatus('completed');
+                      }}
+                      className={`p-3 rounded-xl border text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${
+                        !isDrawResult && winnerTeamId === editHomeTeamId
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400 shadow-md shadow-emerald-500/10'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400">Winner</span>
+                      <span className="truncate max-w-full font-black">{homeTeam?.name || 'Home Team'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWinnerTeamId('');
+                        setIsDrawResult(true);
+                        setMatchStatus('completed');
+                      }}
+                      className={`p-3 rounded-xl border text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${
+                        isDrawResult
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-md shadow-amber-500/10'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400">Tie / No Winner</span>
+                      <span className="font-black">Draw / Tie</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWinnerTeamId(editAwayTeamId);
+                        setIsDrawResult(false);
+                        setMatchStatus('completed');
+                      }}
+                      className={`p-3 rounded-xl border text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 ${
+                        !isDrawResult && winnerTeamId === editAwayTeamId
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400 shadow-md shadow-emerald-500/10'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400">Winner</span>
+                      <span className="truncate max-w-full font-black">{awayTeam?.name || 'Away Team'}</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Standings points (Win/Loss/Draw) will update automatically. You can switch back to &ldquo;Enter Scores&rdquo; anytime if scores become available later.
+                  </p>
+                </div>
+              ) : useSetScoring ? (
                 <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-4">
                   {/* Number of Sets Selector for this match */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
