@@ -40,16 +40,31 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 
   if (!isOpen) return null;
 
-  // 1. Download Backup as JSON
-  const handleDownloadBackup = () => {
+  // 1. Download Full Backup as JSON (fetches all tournaments from server)
+  const handleDownloadBackup = async () => {
     try {
+      let exportEvents = events;
+      let exportTeams = teams;
+      let exportFixtures = fixtures;
+
+      try {
+        const serverExport = await api.exportState();
+        if (serverExport?.data) {
+          exportEvents = serverExport.data.events || events;
+          exportTeams = serverExport.data.teams || teams;
+          exportFixtures = serverExport.data.fixtures || fixtures;
+        }
+      } catch (e) {
+        // Fallback to passed props if server export fails
+      }
+
       const backupData = {
         app: 'Sports Club IIM Raipur',
         exportedAt: new Date().toISOString(),
         version: '1.0',
-        events,
-        teams,
-        fixtures,
+        events: exportEvents,
+        teams: exportTeams,
+        fixtures: exportFixtures,
       };
 
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupData, null, 2));
@@ -91,11 +106,12 @@ export const BackupModal: React.FC<BackupModalProps> = ({
         }
 
         setIsSyncing(true);
-        // Sync to server
+        // Sync full backup to server (explicit replaceAll)
         await api.syncState({
           events: targetEvents,
           teams: targetTeams,
           fixtures: targetFixtures,
+          replaceAll: true,
         });
 
         // Also update local storage
@@ -124,15 +140,22 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     reader.readAsText(file);
   };
 
-  // 3. Force Sync Current Browser State to Server
+  // 3. Force Sync Current Browser State to Server (safely merges with other events)
   const handleSyncToServer = async () => {
     setIsSyncing(true);
     setErrorMsg(null);
     try {
-      await api.syncState({ events, teams, fixtures });
+      await api.syncState({ events, teams, fixtures, replaceAll: false });
+      const fullState = await api.exportState().catch(() => null);
+      const savedData = fullState?.data || { events, teams, fixtures };
       localStorage.setItem(
         'iimr_sports_hub_db_backup',
-        JSON.stringify({ events, teams, fixtures, updatedAt: Date.now() })
+        JSON.stringify({
+          events: savedData.events,
+          teams: savedData.teams,
+          fixtures: savedData.fixtures,
+          updatedAt: Date.now(),
+        })
       );
       setSyncStatus('Current tournament state synced to cloud server & browser storage!');
       setTimeout(() => setSyncStatus(null), 3500);

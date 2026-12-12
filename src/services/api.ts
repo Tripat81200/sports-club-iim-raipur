@@ -217,7 +217,7 @@ export const api = {
     return res.json();
   },
 
-  async syncState(state: { events: any[]; teams: any[]; fixtures: any[] }): Promise<{ success: boolean; syncedAt: string }> {
+  async syncState(state: { events: any[]; teams: any[]; fixtures: any[]; replaceAll?: boolean }): Promise<{ success: boolean; syncedAt: string }> {
     const res = await fetch(`${BASE_URL}/sync-state`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

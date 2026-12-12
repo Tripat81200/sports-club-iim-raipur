@@ -114,8 +114,9 @@ export function App() {
   }, []);
 
   // Auto-save active state to browser localStorage on any changes (ONLY if real verified data)
+  // Merges the currently selected event's teams & fixtures with other events' saved data so nothing is ever lost.
   useEffect(() => {
-    if (events.length > 0 && teams.length > 0) {
+    if (events.length > 0 && selectedEvent && (teams.length > 0 || fixtures.length > 0)) {
       // Safety check: Never overwrite localStorage if the loaded state is dummy default data
       const isDummyData = teams.some((t) => t.id === 'team_1' || t.name === 'Raipur Rhinos');
       if (isDummyData) {
@@ -124,10 +125,19 @@ export function App() {
       }
 
       try {
+        const existingRaw = localStorage.getItem('iimr_sports_hub_db_backup');
+        const existing = existingRaw ? JSON.parse(existingRaw) : { teams: [], fixtures: [] };
+        const otherTeams = Array.isArray(existing.teams)
+          ? existing.teams.filter((t: any) => t.eventId !== selectedEvent.id)
+          : [];
+        const otherFixtures = Array.isArray(existing.fixtures)
+          ? existing.fixtures.filter((f: any) => f.eventId !== selectedEvent.id)
+          : [];
+
         const payload = {
           events,
-          teams,
-          fixtures,
+          teams: [...otherTeams, ...teams],
+          fixtures: [...otherFixtures, ...fixtures],
           updatedAt: Date.now(),
         };
         localStorage.setItem('iimr_sports_hub_db_backup', JSON.stringify(payload));
@@ -142,7 +152,7 @@ export function App() {
         console.warn('Failed to auto-save to localStorage:', err);
       }
     }
-  }, [events, teams, fixtures]);
+  }, [events, teams, fixtures, selectedEvent?.id]);
 
   // Check if server was reset (e.g. Render container spin-down) and auto-restore from browser backup
   useEffect(() => {

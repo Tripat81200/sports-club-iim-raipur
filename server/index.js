@@ -1315,20 +1315,47 @@ app.get('/api/export-state', (req, res) => {
 });
 
 app.post('/api/sync-state', (req, res) => {
-  const { events, teams, fixtures } = req.body;
+  const { events, teams, fixtures, replaceAll } = req.body;
   if (!events || !teams || !fixtures) {
     return res.status(400).json({ error: 'Payload must contain events, teams, and fixtures' });
   }
 
-  const db = {
-    events,
-    teams,
-    fixtures,
-    lastSyncedAt: new Date().toISOString(),
-  };
+  let db;
+  if (replaceAll === true) {
+    db = {
+      events,
+      teams,
+      fixtures,
+      lastSyncedAt: new Date().toISOString(),
+    };
+  } else {
+    // Safe merge mode: only replace teams/fixtures for eventIds actually present in the payload,
+    // preserving all other tournaments' teams and fixtures!
+    const existing = readDb();
+
+    const eventMap = new Map((existing.events || []).map((e) => [e.id, e]));
+    for (const ev of events) {
+      if (ev && ev.id) eventMap.set(ev.id, ev);
+    }
+
+    const syncedEventIds = new Set([
+      ...teams.map((t) => t.eventId).filter(Boolean),
+      ...fixtures.map((f) => f.eventId).filter(Boolean),
+    ]);
+
+    const preservedTeams = (existing.teams || []).filter((t) => !syncedEventIds.has(t.eventId));
+    const preservedFixtures = (existing.fixtures || []).filter((f) => !syncedEventIds.has(f.eventId));
+
+    db = {
+      events: Array.from(eventMap.values()),
+      teams: [...preservedTeams, ...teams],
+      fixtures: [...preservedFixtures, ...fixtures],
+      lastSyncedAt: new Date().toISOString(),
+    };
+  }
 
   writeDb(db);
-  console.log(`[STATE SYNC] Tournament state synchronized with ${events.length} events, ${teams.length} teams, ${fixtures.length} fixtures`);
+  console.log(`[STATE SYNC] (${replaceAll ? 'REPLACE' : 'MERGE'}) ${db.events.length} events, ${db.teams.length} teams, ${db.fixtures.length} fixtures`);
   res.json({ success: true, message: 'Tournament state synced successfully', syncedAt: db.lastSyncedAt });
 });
 
