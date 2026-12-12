@@ -386,11 +386,28 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     syncTotalsFromSets(updated, matchStatus);
   };
 
+  // Resolve a fixture team ID against the current event's teams (falling back to name/shortCode match)
+  const resolveTeamId = (teamId: string, teamName?: string): string => {
+    if (teamId && teams.some((t) => t.id === teamId)) {
+      return teamId;
+    }
+    const normalizedName = (teamName || '').trim().toLowerCase();
+    if (normalizedName) {
+      const byName = teams.find(
+        (t) =>
+          t.name.trim().toLowerCase() === normalizedName ||
+          (t.shortCode && t.shortCode.trim().toLowerCase() === normalizedName)
+      );
+      if (byName) return byName.id;
+    }
+    return teamId || '';
+  };
+
   // Open Edit / Logger Modal
   const openEditModal = (f: Fixture) => {
     setActiveFixture(f);
-    setEditHomeTeamId(f.homeTeamId);
-    setEditAwayTeamId(f.awayTeamId);
+    setEditHomeTeamId(resolveTeamId(f.homeTeamId, f.homeTeamName));
+    setEditAwayTeamId(resolveTeamId(f.awayTeamId, f.awayTeamName));
     setEditRoundName(f.roundName);
     setHomeScore(f.homeScore !== null ? f.homeScore : '');
     setAwayScore(f.awayScore !== null ? f.awayScore : '');
@@ -611,6 +628,8 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   // Get active teams for player of the match selection
   const homeTeam = activeFixture ? teams.find((t) => t.id === editHomeTeamId) : null;
   const awayTeam = activeFixture ? teams.find((t) => t.id === editAwayTeamId) : null;
+  const homeDisplayName = homeTeam?.name || activeFixture?.homeTeamName || 'Home Team';
+  const awayDisplayName = awayTeam?.name || activeFixture?.awayTeamName || 'Away Team';
 
   return (
     <div className="space-y-8">
@@ -1058,6 +1077,11 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                           {t.name}
                         </option>
                       ))}
+                      {editHomeTeamId && !teams.some((t) => t.id === editHomeTeamId) && (
+                        <option value={editHomeTeamId}>
+                          {activeFixture.homeTeamName} (Unlinked)
+                        </option>
+                      )}
                     </select>
                   </div>
                   <div>
@@ -1074,6 +1098,11 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                           {t.name}
                         </option>
                       ))}
+                      {editAwayTeamId && !teams.some((t) => t.id === editAwayTeamId) && (
+                        <option value={editAwayTeamId}>
+                          {activeFixture.awayTeamName} (Unlinked)
+                        </option>
+                      )}
                     </select>
                   </div>
                 </div>
@@ -1216,7 +1245,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                       }`}
                     >
                       <span className="text-[10px] uppercase tracking-wider text-slate-400">Winner</span>
-                      <span className="truncate max-w-full font-black">{homeTeam?.name || 'Home Team'}</span>
+                      <span className="truncate max-w-full font-black">{homeDisplayName}</span>
                     </button>
 
                     <button
@@ -1250,7 +1279,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                       }`}
                     >
                       <span className="text-[10px] uppercase tracking-wider text-slate-400">Winner</span>
-                      <span className="truncate max-w-full font-black">{awayTeam?.name || 'Away Team'}</span>
+                      <span className="truncate max-w-full font-black">{awayDisplayName}</span>
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-400">
@@ -1357,7 +1386,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                           {/* Home Set Score */}
                           <div>
                             <label className="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider mb-1 truncate">
-                              {homeTeam?.name || 'Home Team'}
+                              {homeDisplayName}
                             </label>
                             <div className="flex items-center gap-1.5">
                               <button
@@ -1388,7 +1417,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                           {/* Away Set Score */}
                           <div>
                             <label className="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider mb-1 truncate text-right">
-                              {awayTeam?.name || 'Away Team'}
+                              {awayDisplayName}
                             </label>
                             <div className="flex items-center gap-1.5">
                               <button
@@ -1426,7 +1455,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                       Match Score (Sets Won):
                     </span>
                     <span className="font-mono font-black text-base text-emerald-400">
-                      {homeTeam?.name || 'Home'} {homeScore !== '' ? homeScore : 0} : {awayScore !== '' ? awayScore : 0} {awayTeam?.name || 'Away'}
+                      {homeDisplayName} {homeScore !== '' ? homeScore : 0} : {awayScore !== '' ? awayScore : 0} {awayDisplayName}
                     </span>
                   </div>
                 </div>
@@ -1434,7 +1463,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                 <div className="grid grid-cols-2 gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
                   <div>
                     <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5 truncate">
-                      {homeTeam?.name || 'Home Team'}
+                      {homeDisplayName}
                     </label>
                     <input
                       type="number"
@@ -1448,7 +1477,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
 
                   <div>
                     <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5 truncate text-right">
-                      {awayTeam?.name || 'Away Team'}
+                      {awayDisplayName}
                     </label>
                     <input
                       type="number"

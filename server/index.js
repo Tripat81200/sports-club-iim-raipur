@@ -395,14 +395,14 @@ app.post('/api/fixtures/bulk', (req, res) => {
     const homeTeam = eventTeams.find(
       (t) =>
         t.id === f.homeTeamId ||
-        t.name.toLowerCase() === hRaw.toLowerCase() ||
-        (t.shortCode && t.shortCode.toLowerCase() === hRaw.toLowerCase())
+        t.name.trim().toLowerCase() === hRaw.toLowerCase() ||
+        (t.shortCode && t.shortCode.trim().toLowerCase() === hRaw.toLowerCase())
     );
     const awayTeam = eventTeams.find(
       (t) =>
         t.id === f.awayTeamId ||
-        t.name.toLowerCase() === aRaw.toLowerCase() ||
-        (t.shortCode && t.shortCode.toLowerCase() === aRaw.toLowerCase())
+        t.name.trim().toLowerCase() === aRaw.toLowerCase() ||
+        (t.shortCode && t.shortCode.trim().toLowerCase() === aRaw.toLowerCase())
     );
 
     const hasHomeScore = f.homeScore !== undefined && f.homeScore !== '' && f.homeScore !== null;
