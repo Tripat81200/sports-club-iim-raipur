@@ -904,10 +904,56 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
   const homeHist = getTeamHistory(homeTeam);
   const awayHist = getTeamHistory(awayTeam);
 
-  // Deterministic seed from fixture properties to ensure every fixture has its own distinct phrasing
-  const hash = String(fixture.id || fixture.roundNumber || fixture.scheduledTime || '')
-    .split('')
-    .reduce((acc, c) => acc + c.charCodeAt(0), 0);
+  // Chronological match index (0, 1, 2, ...) so consecutive matches in a tournament never pick the same template
+  const sortedEventFixtures = [...allEventFixtures].sort(compareFixturesChronological);
+  const matchIdx = Math.max(0, sortedEventFixtures.findIndex((f) => f.id === fixture.id));
+
+  // Polynomial hash combined with matchIdx for deterministic, non-repeating variety
+  const rawSeed = `${fixture.id}|${fixture.roundName}|${homeTeam.name}|${awayTeam.name}`;
+  let polyHash = 0;
+  for (let i = 0; i < rawSeed.length; i++) {
+    polyHash = (polyHash * 31 + rawSeed.charCodeAt(i)) >>> 0;
+  }
+  const pick = (arr, offset = 0) => arr[(matchIdx + polyHash + offset) % arr.length];
+
+  // Sport-specific emoji & arena terminology
+  const sportLower = String(event.sport || '').toLowerCase();
+  const sportEmoji = sportLower.includes('volley') || sportLower.includes('throw')
+    ? '🏐'
+    : sportLower.includes('basket')
+    ? '🏀'
+    : sportLower.includes('cricket')
+    ? '🏏'
+    : sportLower.includes('badminton')
+    ? '🏸'
+    : sportLower.includes('table') || sportLower === 'tt'
+    ? '🏓'
+    : sportLower.includes('tennis') || sportLower.includes('squash')
+    ? '🎾'
+    : sportLower.includes('carrom')
+    ? '🎯'
+    : sportLower.includes('swim')
+    ? '🏊'
+    : sportLower.includes('frisbee')
+    ? '🥏'
+    : sportLower.includes('chess')
+    ? '♟️'
+    : '⚽';
+
+  const arenaWord = sportLower.includes('volley') || sportLower.includes('throw') || sportLower.includes('basket') || sportLower.includes('badminton') || sportLower.includes('tennis') || sportLower.includes('squash')
+    ? 'court'
+    : sportLower.includes('table') || sportLower === 'tt' || sportLower.includes('carrom') || sportLower.includes('chess')
+    ? 'board'
+    : sportLower.includes('swim')
+    ? 'pool'
+    : 'pitch';
+
+  const homeCaptain = Array.isArray(homeTeam.players) ? homeTeam.players.find((p) => p.isCaptain)?.name : null;
+  const awayCaptain = Array.isArray(awayTeam.players) ? awayTeam.players.find((p) => p.isCaptain)?.name : null;
+  const formatRecord = (hist) => {
+    if (!hist || hist.played === 0) return 'Tournament Debut';
+    return `${hist.played} played${hist.streakType ? `, ${hist.streakCount}${hist.streakType} streak` : ''}`;
+  };
 
   const roundLower = (fixture.roundName || '').toLowerCase();
   const isFinal = roundLower.includes('final') && !roundLower.includes('semi') && !roundLower.includes('quarter');
@@ -915,12 +961,11 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
   const isQuarter = roundLower.includes('quarter') || roundLower.includes('eliminator');
 
   // Next match strictly AFTER this fixture in chronological schedule
-  const upcomingMatches = allEventFixtures.filter((f) => {
+  const upcomingMatches = sortedEventFixtures.filter((f) => {
     if (f.id === fixture.id) return false;
     if (f.status !== 'scheduled' && f.status !== 'live') return false;
     return compareFixturesChronological(f, fixture) > 0;
   });
-  upcomingMatches.sort(compareFixturesChronological);
   const nextMatch = upcomingMatches[0] || null;
 
   let message = '';
@@ -932,225 +977,298 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
     const diff = Math.abs(hs - as);
     const homeWon = hasNumericScores ? hs > as : (!fixture.isDraw && fixture.winnerTeamId === fixture.homeTeamId);
     const awayWon = hasNumericScores ? as > hs : (!fixture.isDraw && fixture.winnerTeamId === fixture.awayTeamId);
-    const sTag = hasNumericScores ? ` ${hs}:${as}` : '';
-    const rTag = hasNumericScores ? ` ${as}:${hs}` : '';
+    const sTag = hasNumericScores ? ` (${hs}:${as})` : '';
+    const rTag = hasNumericScores ? ` (${as}:${hs})` : '';
+
+    const scoredSets = Array.isArray(fixture.setScores)
+      ? fixture.setScores.filter((s) => s.homeScore !== null && s.awayScore !== null)
+      : [];
+    const setsBreakdown = scoredSets.length > 0
+      ? `\n📊 Set Scores: ${scoredSets.map((s) => `S${s.setNumber}: ${s.homeScore}-${s.awayScore}`).join(' | ')}`
+      : '';
+
+    const resultSummaryLine = hasNumericScores
+      ? `${sportEmoji} *${homeTeam.name} ${hs} : ${as} ${awayTeam.name}*${setsBreakdown}`
+      : homeWon
+      ? `🏆 *WINNER: ${homeTeam.name}* (defeated ${awayTeam.name})`
+      : awayWon
+      ? `🏆 *WINNER: ${awayTeam.name}* (defeated ${homeTeam.name})`
+      : `🤝 *MATCH DRAWN:* ${homeTeam.name} vs ${awayTeam.name}`;
 
     let dramaHeadline = '';
     let narrativeDetail = '';
 
     if (homeWon) {
-      // Home team won
       if (isFinal) {
-        dramaHeadline = `🏆 CHAMPIONS CROWNED! ${homeTeam.name} defeat ${awayTeam.name}${sTag} to conquer the tournament!`;
-        narrativeDetail = `A historic victory etched into IIM Raipur sports legacy!`;
+        dramaHeadline = pick([
+          `🏆 CHAMPIONS CROWNED! ${homeTeam.name} defeat ${awayTeam.name}${sTag} to conquer ${event.name}!`,
+          `👑 ULTIMATE GLORY! ${homeTeam.name} topple ${awayTeam.name}${sTag} to lift the championship trophy!`,
+        ]);
+        narrativeDetail = `A historic victory etched into IIM Raipur sports legacy after an unforgettable finale!`;
       } else if (isSemi) {
-        dramaHeadline = `🔥 TICKET TO THE FINAL! ${homeTeam.name} triumph${sTag} over ${awayTeam.name}!`;
-        narrativeDetail = `They advance to the Grand Finale after an unforgettable semifinal battle!`;
+        dramaHeadline = pick([
+          `🔥 TICKET TO THE FINAL! ${homeTeam.name} triumph${sTag} over ${awayTeam.name}!`,
+          `⚡ GRAND FINALE BOUND! ${homeTeam.name} outclass ${awayTeam.name}${sTag} in the semifinal!`,
+        ]);
+        narrativeDetail = `They advance to the Championship Final after a high-stakes semifinal battle!`;
       } else if (isQuarter) {
-        dramaHeadline = `⚡ SEMIFINAL BOUND! ${homeTeam.name} hold nerve for a gritty${sTag} win!`;
-        narrativeDetail = `Knockout pressure conquered in style to punch their Final Four ticket.`;
+        dramaHeadline = pick([
+          `⚡ SEMIFINAL BOUND! ${homeTeam.name} hold nerve for a gritty${sTag} knockout win over ${awayTeam.name}!`,
+          `🔥 KNOCKOUT STATEMENT! ${homeTeam.name} eliminate ${awayTeam.name}${sTag} to reach the Final Four!`,
+        ]);
+        narrativeDetail = `Elimination pressure conquered in style to punch their semifinal ticket.`;
       } else {
-        // League match with dynamic streak context
         if (homeHist.played === 0) {
-          dramaHeadline = `🔥 DREAM OPENER! ${homeTeam.name} kick off their tournament with a${sTag} victory over ${awayTeam.name}!`;
-          narrativeDetail = `First match on the pitch and an immediate statement with points on the board.`;
+          dramaHeadline = pick([
+            `🔥 DREAM OPENER! ${homeTeam.name} kick off their campaign with a victory over ${awayTeam.name}${sTag}!`,
+            `⚡ FLYING START! ${homeTeam.name} open their account in style against ${awayTeam.name}${sTag}!`,
+            `💥 STATEMENT DEBUT! ${homeTeam.name} announce their arrival by defeating ${awayTeam.name}${sTag}!`,
+          ], 1);
+          narrativeDetail = `First outing on the ${arenaWord} and an immediate statement with crucial points on the board.`;
         } else if (homeHist.streakType === 'W' && homeHist.streakCount >= 1) {
-          dramaHeadline = `🔥 STREAK EXTENDED! ${homeTeam.name} power to a${sTag} win over ${awayTeam.name}!`;
-          narrativeDetail = `Unstoppable momentum! That makes it ${homeHist.streakCount + 1} consecutive wins on the trot.`;
+          dramaHeadline = pick([
+            `🔥 STREAK EXTENDED! ${homeTeam.name} power past ${awayTeam.name}${sTag} for ${homeHist.streakCount + 1} in a row!`,
+            `🚀 UNSTOPPABLE RUN! ${homeTeam.name} make it ${homeHist.streakCount + 1} straight wins by beating ${awayTeam.name}${sTag}!`,
+            `👑 DOMINANT FORM! ${homeTeam.name} stay red-hot with another win over ${awayTeam.name}${sTag}!`,
+          ], 2);
+          narrativeDetail = `Unstoppable momentum! Their winning streak climbs to ${homeHist.streakCount + 1} consecutive victories.`;
         } else if (homeHist.lastResult === 'L') {
-          dramaHeadline = `⚡ RESILIENT COMEBACK! ${homeTeam.name} bounce back with a gritty${sTag} win over ${awayTeam.name}!`;
-          narrativeDetail = `After a setback in their previous match, they answered with sheer grit and heart today.`;
+          dramaHeadline = pick([
+            `⚡ RESILIENT COMEBACK! ${homeTeam.name} bounce back with a gritty win over ${awayTeam.name}${sTag}!`,
+            `🔥 FIERCE REDEMPTION! ${homeTeam.name} answer back in style against ${awayTeam.name}${sTag}!`,
+            `💪 BACK IN THE WIN COLUMN! ${homeTeam.name} turn the tide by defeating ${awayTeam.name}${sTag}!`,
+          ], 3);
+          narrativeDetail = `After a setback in their previous outing, they responded with pure grit and composure.`;
         } else if (hasNumericScores && diff <= 1) {
-          const closePhrases = [
+          dramaHeadline = pick([
             `🔥 NAIL-BITING THRILLER! ${homeTeam.name} edge out ${awayTeam.name}${sTag}!`,
-            `⚡ HEART-STOPPING FINISH! ${homeTeam.name} take a razor-thin${sTag} win!`,
-          ];
-          dramaHeadline = closePhrases[hash % closePhrases.length];
-          narrativeDetail = `Down to the final second, they held their composure under intense pressure.`;
+            `⚡ HEART-STOPPING FINISH! ${homeTeam.name} hold on for a razor-thin win over ${awayTeam.name}${sTag}!`,
+            `💥 DOWN TO THE WIRE! ${homeTeam.name} prevail in a cliffhanger against ${awayTeam.name}${sTag}!`,
+          ], 4);
+          narrativeDetail = `Down to the decisive moments, they kept their nerve under intense pressure.`;
         } else {
-          const domPhrases = [
+          dramaHeadline = pick([
             `🔥 COMMANDING DISPLAY! ${homeTeam.name} defeat ${awayTeam.name}${sTag}!`,
-            `⚡ STATEMENT VICTORY! ${homeTeam.name} secure full points against ${awayTeam.name}${sTag ? ` with a${sTag} scoreline` : ''}!`,
-          ];
-          dramaHeadline = domPhrases[hash % domPhrases.length];
-          narrativeDetail = `Dominant rhythm from start to finish to boost their leaderboard standing.`;
+            `⚡ STATEMENT VICTORY! ${homeTeam.name} secure full points against ${awayTeam.name}${sTag}!`,
+            `💥 CLINICAL EXECUTION! ${homeTeam.name} outplay ${awayTeam.name}${sTag} from start to finish!`,
+            `🌟 ALL-ROUND MASTERCLASS! ${homeTeam.name} take a decisive win over ${awayTeam.name}${sTag}!`,
+          ], 5);
+          narrativeDetail = `Sharp teamwork and disciplined play on the ${arenaWord} to boost their leaderboard standing.`;
         }
       }
     } else if (awayWon) {
-      // Away team won
       if (isFinal) {
-        dramaHeadline = `🏆 CHAMPIONS CROWNED! ${awayTeam.name} triumph${rTag} over ${homeTeam.name} to lift the trophy!`;
+        dramaHeadline = pick([
+          `🏆 CHAMPIONS CROWNED! ${awayTeam.name} triumph${rTag} over ${homeTeam.name} to lift the trophy!`,
+          `👑 KINGS OF THE ${arenaWord.toUpperCase()}! ${awayTeam.name} conquer ${homeTeam.name}${rTag} in the Grand Finale!`,
+        ]);
         narrativeDetail = `A masterclass on the biggest stage to claim ultimate campus glory!`;
       } else if (isSemi) {
-        dramaHeadline = `🔥 TICKET TO THE FINAL! ${awayTeam.name} topple ${homeTeam.name}${rTag}!`;
+        dramaHeadline = pick([
+          `🔥 TICKET TO THE FINAL! ${awayTeam.name} topple ${homeTeam.name}${rTag}!`,
+          `⚡ FINALISTS LOCKED IN! ${awayTeam.name} power past ${homeTeam.name}${rTag} in the semifinal!`,
+        ]);
         narrativeDetail = `A high-voltage clash punches their ticket into the Championship Final!`;
       } else if (isQuarter) {
-        dramaHeadline = `⚡ SEMIFINAL BOUND! ${awayTeam.name} seal a clutch${rTag} knockout win over ${homeTeam.name}!`;
+        dramaHeadline = pick([
+          `⚡ SEMIFINAL BOUND! ${awayTeam.name} seal a clutch${rTag} knockout win over ${homeTeam.name}!`,
+          `🔥 CLUTCH UNDER PRESSURE! ${awayTeam.name} knock out ${homeTeam.name}${rTag} to advance!`,
+        ]);
         narrativeDetail = `Steel nerves in elimination territory send them into the Final Four.`;
       } else {
-        // League match with dynamic streak context
         if (awayHist.played === 0) {
-          dramaHeadline = `🔥 SENSATIONAL OPENER! ${awayTeam.name} start their campaign with a${rTag} win over ${homeTeam.name}!`;
-          narrativeDetail = `First appearance of the tournament and an immediate statement on the table.`;
+          dramaHeadline = pick([
+            `🔥 SENSATIONAL OPENER! ${awayTeam.name} start their campaign with a win over ${homeTeam.name}${rTag}!`,
+            `⚡ DREAM DEBUT! ${awayTeam.name} claim an opening-day victory against ${homeTeam.name}${rTag}!`,
+            `💥 IMMEDIATE IMPACT! ${awayTeam.name} kick off with a big triumph over ${homeTeam.name}${rTag}!`,
+          ], 1);
+          narrativeDetail = `First appearance of the tournament and an immediate statement on the points table.`;
         } else if (awayHist.streakType === 'W' && awayHist.streakCount >= 1) {
-          dramaHeadline = `🔥 STREAK EXTENDED! ${awayTeam.name} march on with a${rTag} win over ${homeTeam.name}!`;
-          narrativeDetail = `Sensational form! Now ${awayHist.streakCount + 1} matches unbeaten as they eye table summit.`;
+          dramaHeadline = pick([
+            `🔥 STREAK EXTENDED! ${awayTeam.name} march on with a win over ${homeTeam.name}${rTag}!`,
+            `🚀 RED-HOT MOMENTUM! ${awayTeam.name} make it ${awayHist.streakCount + 1} straight by beating ${homeTeam.name}${rTag}!`,
+            `👑 UNBEATEN CHARGE! ${awayTeam.name} overpower ${homeTeam.name}${rTag} for win #${awayHist.streakCount + 1}!`,
+          ], 2);
+          narrativeDetail = `Sensational form! Now ${awayHist.streakCount + 1} wins on the trot as they eye the top spot.`;
         } else if (awayHist.lastResult === 'L') {
-          dramaHeadline = `⚡ BOUNCE-BACK REDEMPTION! ${awayTeam.name} strike back with a${rTag} win over ${homeTeam.name}!`;
-          narrativeDetail = `Rebounding in emphatic style after their last defeat with pure determination.`;
+          dramaHeadline = pick([
+            `⚡ BOUNCE-BACK REDEMPTION! ${awayTeam.name} strike back to defeat ${homeTeam.name}${rTag}!`,
+            `🔥 RESURGENT DISPLAY! ${awayTeam.name} rebound in style against ${homeTeam.name}${rTag}!`,
+            `💪 DETERMINED RESPONSE! ${awayTeam.name} shake off their last loss to beat ${homeTeam.name}${rTag}!`,
+          ], 3);
+          narrativeDetail = `Rebounding in emphatic style after their previous defeat with sheer determination.`;
         } else if (hasNumericScores && diff <= 1) {
-          const closePhrases = [
-            `🔥 BREATHTAKING FINISH! ${awayTeam.name} snatch a${rTag} victory!`,
+          dramaHeadline = pick([
+            `🔥 BREATHTAKING FINISH! ${awayTeam.name} snatch victory over ${homeTeam.name}${rTag}!`,
             `⚡ NAIL-BITER TO THE END! ${awayTeam.name} conquer ${homeTeam.name}${rTag}!`,
-          ];
-          dramaHeadline = closePhrases[hash % closePhrases.length];
-          narrativeDetail = `Nerves of steel down to the final whistle to take all points!`;
+            `💥 THRILLER UNDER LIGHTS! ${awayTeam.name} edge ${homeTeam.name}${rTag} in a tight battle!`,
+          ], 4);
+          narrativeDetail = `Nerves of steel down to the final moments to take full points!`;
         } else {
-          const domPhrases = [
+          dramaHeadline = pick([
             `🔥 CLINICAL MASTERCLASS! ${awayTeam.name} overpower ${homeTeam.name}${rTag}!`,
-            `⚡ EMPHATIC STATEMENT! ${awayTeam.name} cruise to a${rTag} win over ${homeTeam.name}!`,
-          ];
-          dramaHeadline = domPhrases[hash % domPhrases.length];
-          narrativeDetail = `Flawless execution on the pitch to bag vital points for the standings.`;
+            `⚡ EMPHATIC STATEMENT! ${awayTeam.name} cruise to a win over ${homeTeam.name}${rTag}!`,
+            `💥 TOTAL CONTROL! ${awayTeam.name} outshine ${homeTeam.name}${rTag} with a composed performance!`,
+            `🌟 VICTORY SEALED! ${awayTeam.name} take down ${homeTeam.name}${rTag} to climb the table!`,
+          ], 5);
+          narrativeDetail = `Flawless execution on the ${arenaWord} to bag vital points for the standings.`;
         }
       }
     } else {
-      // Draw
       if (homeHist.played === 0 && awayHist.played === 0) {
         dramaHeadline = `⚡ STALEMATE ON DEBUT! ${homeTeam.name} vs ${awayTeam.name} finishes level${hasNumericScores ? ` at ${hs}:${as}` : ''}!`;
         narrativeDetail = `Both teams open their tournament account with a hard-earned point on the board.`;
       } else {
-        const drawPhrases = [
-          `⚡ RELENTLESS DEADLOCK! ${homeTeam.name} and ${awayTeam.name} battle to a${sTag} draw!`,
-          `🔥 PULSATING STALEMATE! ${homeTeam.name} vs ${awayTeam.name} finishes level${hasNumericScores ? ` at ${hs}:${as}` : ''}!`,
-        ];
-        dramaHeadline = drawPhrases[hash % drawPhrases.length];
-        narrativeDetail = `Neither titan gave an inch! Both sides share the spoils in a breathless encounter.`;
+        dramaHeadline = pick([
+          `⚡ RELENTLESS DEADLOCK! ${homeTeam.name} and ${awayTeam.name} battle to a draw${sTag}!`,
+          `🔥 PULSATING STALEMATE! ${homeTeam.name} vs ${awayTeam.name} finishes all square${sTag}!`,
+          `🤝 HONOURS EVEN! Neither ${homeTeam.name} nor ${awayTeam.name} could be separated${sTag}!`,
+        ]);
+        narrativeDetail = `Neither squad gave an inch! Both sides share the spoils in a breathless encounter.`;
       }
     }
 
+    const potmLine = fixture.playerOfTheMatch
+      ? `\n⭐ *Player of the Match:* ${fixture.playerOfTheMatch.playerName}${fixture.playerOfTheMatch.performance ? ` (${fixture.playerOfTheMatch.performance})` : ''}`
+      : '';
+
+    const standingsImpactLine = isFinal
+      ? `🎉 Congratulations to all players, managers, and supporters on an unforgettable tournament!`
+      : pick([
+          `📈 Every result reshapes the race for the playoffs — check the live points table on the Fan Portal!`,
+          `📊 The standings race just got even tighter! Follow updated rankings and form live online.`,
+          `⚔️ Both squads left everything on the ${arenaWord} tonight as the tournament heats up!`,
+          `🔥 With playoff spots on the line, every single match from here carries huge weight.`,
+        ], 7);
+
     const crowdLines = [
       `Electric atmosphere under the lights tonight! Big gratitude to the fans for non-stop cheers.`,
-      `Incredible sportsmanship and deafening chants pitchside! Thanks to all who showed up.`,
-      `Campus sports at its finest! Massive appreciation to the crowd for bringing the energy.`,
-      `What a battle under floodlights! The race for the standings is heating up with every game.`,
+      `Incredible sportsmanship and deafening chants courtside! Thanks to everyone who turned up.`,
+      `Campus sports at its finest! Massive appreciation to the crowd for bringing unmatched energy.`,
+      `What a battle under the floodlights! Thank you to the IIM Raipur crowd for backing your squads.`,
+      `Roaring support from start to finish! Hats off to both teams for a spirited contest.`,
+      `The energy from the sidelines made this clash unforgettable. Keep showing up for your batch!`,
+      `Pure passion, relentless hustle, and great camaraderie on display tonight at IIM Raipur!`,
+      `Another thrilling chapter in ${event.name}! Thank you fans for keeping the stadium buzzing.`,
     ];
-    const crowdAppreciation = crowdLines[hash % crowdLines.length];
+    const crowdAppreciation = pick(crowdLines, 3);
 
-    let nextMatchLine = 'Next: Action wraps up for today. Rest up warriors!';
+    let nextMatchLine = 'Action wraps up for this round. Stay tuned to the Fan Portal for upcoming fixtures!';
     if (nextMatch) {
       const nHome = nextMatch.homeTeamName || 'TBD';
       const nAway = nextMatch.awayTeamName || 'TBD';
-      const nRound = nextMatch.roundName || 'Next Round';
-      nextMatchLine = `👉 Up Next: ${nHome} vs ${nAway} at ${nextMatch.scheduledTime || 'TBD'} (${nextMatch.venueLocation || 'Ground'}). Be there!`;
+      nextMatchLine = `Up Next: ${nHome} vs ${nAway} (${nextMatch.roundName || 'Next Match'}) at ${nextMatch.scheduledTime || 'TBD'} • ${nextMatch.venueLocation || 'Sports Complex'}.`;
     }
 
-    message = `🏆 SPORTS CLUB IIM RAIPUR\nMATCH RESULT: ${event.name}\n\n⚽ ${homeTeam.name} ${hs} : ${as} ${awayTeam.name}\n${dramaHeadline}\n${narrativeDetail}\n\n${crowdAppreciation}\n\n📅 ${nextMatchLine}\n\nRegards,\nSports Club`;
+    message = `🏆 *SPORTS CLUB IIM RAIPUR*\n📢 *MATCH RESULT • ${event.name.toUpperCase()}*\n_${fixture.roundName || 'Tournament Match'}_\n\n${resultSummaryLine}${potmLine}\n\n${dramaHeadline}\n${narrativeDetail}\n${standingsImpactLine}\n\n${crowdAppreciation}\n\n📅 ${nextMatchLine}\n🔗 Live Standings: https://sports-club-iim-raipur.onrender.com/?mode=fan\n\nRegards,\nSports Club IIM Raipur`;
   } else {
     // PRE-MATCH ANNOUNCEMENT
     const time = fixture.scheduledTime ? `${fixture.scheduledTime} hrs` : 'Today';
+    const dateStr = fixture.scheduledDate ? `${fixture.scheduledDate} • ` : '';
     const venue = fixture.venueLocation || event.venue || 'Sports Complex';
 
     let headerLine = '';
     let contextStory = '';
 
     if (isFinal) {
-      headerLine = `🏆 THE GRAND FINALE IS HERE!\nSPORTS CLUB IIM RAIPUR\n\n⚔️ ${homeTeam.name} vs ${awayTeam.name}\n🏟️ ${event.name} * Championship Final`;
-      contextStory = `The ultimate pinnacle! Blood, sweat, and campus pride culminate tonight under floodlights. Only one squad lifts the coveted trophy!`;
+      headerLine = `🏆 *THE GRAND FINALE IS HERE!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏟️ ${event.name} • Championship Final`;
+      contextStory = `The ultimate pinnacle! Blood, sweat, and campus pride culminate tonight under the lights. Only one squad walks away with the coveted trophy!`;
     } else if (isSemi) {
-      headerLine = `🔥 HIGH-VOLTAGE SEMIFINAL SHOWDOWN!\nSPORTS CLUB IIM RAIPUR\n\n⚔️ ${homeTeam.name} vs ${awayTeam.name}\n🏆 ${event.name} * ${fixture.roundName}`;
-      contextStory = `One win away from the Grand Final! Expect ferocious tackles, electric tempo, and nerves of pure steel.`;
+      headerLine = `🔥 *HIGH-VOLTAGE SEMIFINAL SHOWDOWN!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${fixture.roundName}`;
+      contextStory = `Just one win away from the Grand Final! Expect ferocious intensity, sharp tactics, and nerves of pure steel on the ${arenaWord}.`;
     } else if (isQuarter) {
-      headerLine = `⚡ DO-OR-DIE KNOCKOUT THRILLER!\nSPORTS CLUB IIM RAIPUR\n\n⚔️ ${homeTeam.name} vs ${awayTeam.name}\n🏆 ${event.name} * ${fixture.roundName}`;
-      contextStory = `Win or pack up! Pure elimination intensity on the line tonight. Every pass carries tournament survival.`;
+      headerLine = `⚡ *DO-OR-DIE KNOCKOUT THRILLER!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${fixture.roundName}`;
+      contextStory = `Win or pack up! Pure elimination pressure is on the line tonight, where every single point decides tournament survival.`;
     } else {
-      // League match headers rotating across matches
       const leagueHeaders = [
-        `🔥 COLOSSAL MATCHDAY AT IIM RAIPUR!`,
-        `⚡ HIGH-STAKES CLASH UNDER FLOODLIGHTS!`,
-        `⚽ INTENSE TOURNAMENT ACTION TODAY!`,
-        `🔥 BATTLE FOR TABLE SUPREMACY!`,
-        `🏆 MATCHDAY SHOWDOWN AT IIM RAIPUR!`,
+        `🔥 *COLOSSAL MATCHDAY AT IIM RAIPUR!*`,
+        `⚡ *HIGH-STAKES CLASH UNDER FLOODLIGHTS!*`,
+        `${sportEmoji} *INTENSE TOURNAMENT ACTION TODAY!*`,
+        `🔥 *BATTLE FOR TABLE SUPREMACY!*`,
+        `🏆 *MATCHDAY SHOWDOWN AT IIM RAIPUR!*`,
+        `💥 *PRIMETIME CAMPUS CLASH TONIGHT!*`,
+        `🚀 *THE RACE FOR PLAYOFFS CONTINUES!*`,
+        `🌟 *ALL EYES ON THE ${arenaWord.toUpperCase()} TONIGHT!*`,
       ];
-      headerLine = `${leagueHeaders[hash % leagueHeaders.length]}\nSPORTS CLUB IIM RAIPUR\n\n⚽ ${homeTeam.name} vs ${awayTeam.name}\n🏆 ${event.name} * ${fixture.roundName || 'League Match'}`;
+      headerLine = `${pick(leagueHeaders)}\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${fixture.roundName || 'League Match'}`;
 
-      // Dynamic Narrative based strictly on prior completed matches before this fixture:
       if (homeHist.played === 0 && awayHist.played === 0) {
-        // CASE 1: Both teams are playing their very first match of the tournament!
-        const debutStories = [
+        contextStory = pick([
           `Both squads make their tournament debut today! Zero matches behind them and everything to prove as their campaign kicks off.`,
-          `Campaign opener for both contenders! High adrenaline and clean slates as they battle for an immediate statement win on day one.`,
-          `Tournament debut for both sides! Fresh legs, fierce ambitions, and the entire campus watching to see who takes first blood.`,
-        ];
-        contextStory = debutStories[hash % debutStories.length];
+          `Campaign opener for both contenders! High adrenaline and clean slates as they battle for an immediate statement win.`,
+          `Tournament debut for both sides! Fresh legs, fierce ambitions, and the entire campus watching to see who strikes first.`,
+          `A brand-new chapter begins! Neither ${homeTeam.name} nor ${awayTeam.name} has stepped onto the ${arenaWord} yet — expect fireworks from the very first whistle.`,
+        ], 1);
       } else if (homeHist.played === 0 && awayHist.played > 0) {
-        // CASE 2: Home is playing its first match, Away has played prior matches!
         if (awayHist.lastResult === 'W') {
-          contextStory = `${homeTeam.name} kick off their campaign today against an in-form ${awayTeam.name} squad riding high on winning form!`;
+          contextStory = `${homeTeam.name} kick off their campaign today against an in-form ${awayTeam.name} squad riding high on winning momentum!`;
         } else if (awayHist.lastResult === 'L') {
-          contextStory = `${homeTeam.name} take the pitch for their tournament debut, while ${awayTeam.name} look to rebound after a tough previous match!`;
+          contextStory = `${homeTeam.name} step up for their tournament debut, while ${awayTeam.name} look to rebound strongly after a tough previous match!`;
         } else {
           contextStory = `Tournament debut for ${homeTeam.name} as they face a battle-tested ${awayTeam.name} side in a high-intensity duel!`;
         }
       } else if (homeHist.played > 0 && awayHist.played === 0) {
-        // CASE 3: Away is playing its first match, Home has played prior matches!
         if (homeHist.lastResult === 'W') {
           contextStory = `${homeTeam.name} enter carrying winning momentum, but debutants ${awayTeam.name} will be hungry to make an immediate impact!`;
         } else if (homeHist.lastResult === 'L') {
           contextStory = `${homeTeam.name} are determined to bounce back after a previous setback, while ${awayTeam.name} begin their campaign with fresh energy!`;
         } else {
-          contextStory = `${homeTeam.name} look to build on their previous match as ${awayTeam.name} step onto the turf for their tournament debut!`;
+          contextStory = `${homeTeam.name} look to build on their previous outing as ${awayTeam.name} step onto the ${arenaWord} for their tournament debut!`;
         }
       } else {
-        // CASE 4: Both teams have played prior matches before this fixture!
         if (homeHist.streakType === 'W' && homeHist.streakCount >= 2 && awayHist.streakType === 'W' && awayHist.streakCount >= 2) {
           contextStory = `Battle of the unbeatens! ${homeTeam.name} (${homeHist.streakCount} straight wins) clash with ${awayTeam.name} (${awayHist.streakCount} straight wins). Whose streak survives?`;
         } else if (homeHist.lastResult === 'W' && awayHist.lastResult === 'W') {
-          const winWinStories = [
+          contextStory = pick([
             `Both contenders enter on a high with winning momentum! Who keeps their victorious rhythm alive tonight?`,
-            `Two in-form squads meet head-on. Expect maximum intensity with neither side willing to drop points.`,
-          ];
-          contextStory = winWinStories[hash % winWinStories.length];
+            `Two in-form squads meet head-on. Expect maximum intensity with neither side willing to surrender an inch.`,
+            `Winning streaks collide! Both ${homeTeam.name} and ${awayTeam.name} come off victories and are eyeing top spot.`,
+          ], 2);
         } else if (homeHist.lastResult === 'W' && awayHist.lastResult === 'L') {
-          const winLossStories = [
+          contextStory = pick([
             `${homeTeam.name} enter riding winning form, while ${awayTeam.name} are determined to bounce back stronger and claim redemption!`,
-            `Can ${homeTeam.name} maintain their winning run, or will ${awayTeam.name} mount a fierce comeback?`,
-          ];
-          contextStory = winLossStories[hash % winLossStories.length];
+            `Can ${homeTeam.name} extend their winning run, or will ${awayTeam.name} mount a fierce comeback tonight?`,
+            `Momentum meets hunger: ${homeTeam.name} aim to keep rolling while ${awayTeam.name} fight to flip the script.`,
+          ], 3);
         } else if (homeHist.lastResult === 'L' && awayHist.lastResult === 'W') {
-          const lossWinStories = [
+          contextStory = pick([
             `${awayTeam.name} arrive with winning momentum, but a hungry ${homeTeam.name} will fight tooth and nail for redemption!`,
-            `Huge test of resilience: ${homeTeam.name} fight to get back in the win column against an in-form ${awayTeam.name}.`,
-          ];
-          contextStory = lossWinStories[hash % lossWinStories.length];
+            `Huge test of resilience: ${homeTeam.name} battle to get back in the win column against an in-form ${awayTeam.name}.`,
+            `${homeTeam.name} have a point to prove after their last outing, standing directly in the path of a confident ${awayTeam.name} side.`,
+          ], 4);
         } else if (homeHist.lastResult === 'L' && awayHist.lastResult === 'L') {
-          const lossLossStories = [
+          contextStory = pick([
             `Redemption is the only mission! Both teams are hungry to rebound with fury after previous setbacks.`,
             `A pivotal bounce-back duel! Neither squad can afford another slip on the points table.`,
-          ];
-          contextStory = lossLossStories[hash % lossLossStories.length];
+            `Everything to fight for: ${homeTeam.name} and ${awayTeam.name} both seek a crucial turnaround win tonight.`,
+          ], 5);
         } else {
-          const generalStories = [
-            `Crucial league points and table position on the line! Every pass and challenge carries massive weight.`,
-            `Tactical showdown awaits as both squads bring their absolute best to the turf for campus bragging rights.`,
+          contextStory = pick([
+            `Crucial league points and table position on the line! Every rally and challenge carries massive weight.`,
+            `Tactical showdown awaits as both squads bring their absolute best to the ${arenaWord} for campus bragging rights.`,
             `The race for the playoffs intensifies with this heavyweight clash under the lights!`,
-          ];
-          contextStory = generalStories[hash % generalStories.length];
+          ], 6);
         }
       }
     }
 
-    const hypeClosers = [
-      `Pack the touchline, bring your batch banners, and scream your hearts out!`,
-      `Ditch the dorms, fill the bleachers, and ignite the stadium with deafening chants!`,
-      `The pitch is primed and floodlights are on. Rally your batch and turn up the volume!`,
-      `Expect fierce tackles, electric pace, and unyielding drama right to the final whistle!`,
-      `Bragging rights on the line. Make sure your batch chant echoes across campus!`,
-      `Nothing beats campus sports under lights. Be there to fuel your squad to victory!`,
-    ];
-    const hypeCloser = hypeClosers[(hash + 2) % hypeClosers.length];
+    const matchupSpotlight = (homeCaptain && awayCaptain)
+      ? `⚔️ *Captains' Duel:* ${homeCaptain} (${homeTeam.name}) vs ${awayCaptain} (${awayTeam.name})\n📊 *Form Guide:* ${homeTeam.name} (${formatRecord(homeHist)}) • ${awayTeam.name} (${formatRecord(awayHist)})`
+      : `📊 *Form Guide:* ${homeTeam.name} (${formatRecord(homeHist)}) • ${awayTeam.name} (${formatRecord(awayHist)})\n🎯 *Managers:* ${homeTeam.owner || 'Team Lead'} vs ${awayTeam.owner || 'Team Lead'}`;
 
-    message = `${headerLine}\n⏰ Match Time: ${time} | 📍 Venue: ${venue}\n\n${contextStory}\n\n${hypeCloser}\n\nRegards,\nSports Club`;
+    const hypeClosers = [
+      `Pack the sidelines, bring your batch banners, and cheer your hearts out!`,
+      `Ditch the dorms, fill the stands, and ignite the arena with deafening chants!`,
+      `The ${arenaWord} is primed and floodlights are on. Rally your batch and turn up the volume!`,
+      `Expect fierce rallies, electric pace, and unyielding drama right to the final point!`,
+      `Bragging rights are on the line. Make sure your batch chant echoes across campus!`,
+      `Nothing beats campus sports under lights. Be there to fuel your squad to victory!`,
+      `Grab your friends, head to ${venue}, and witness the action unfold live!`,
+      `Every cheer counts when the pressure peaks — show up and back your team!`,
+    ];
+    const hypeCloser = pick(hypeClosers, 2);
+
+    message = `${headerLine}\n⏰ Match Time: ${dateStr}${time} | 📍 Venue: ${venue}\n\n${contextStory}\n\n${matchupSpotlight}\n\n${hypeCloser}\n🔗 Follow Live: https://sports-club-iim-raipur.onrender.com/?mode=fan\n\nRegards,\nSports Club IIM Raipur`;
   }
 
   const encodedText = encodeURIComponent(message);
