@@ -1,7 +1,7 @@
 import { ScoringRules, StandingsRow } from '../types';
 
 export interface SportTableConfig {
-  sportKey: 'football' | 'basketball' | 'cricket' | 'volleyball' | 'badminton' | 'table_tennis' | 'tennis' | 'chess' | 'general';
+  sportKey: 'football' | 'basketball' | 'cricket' | 'volleyball' | 'badminton' | 'table_tennis' | 'tennis' | 'chess' | 'carrom' | 'swimming' | 'frisbee' | 'general';
   scoreForLabel: string;
   scoreAgainstLabel: string;
   scoreDiffLabel: string;
@@ -222,6 +222,84 @@ export function getSportConfig(
       topScorerAwardEmoji: '♟️',
       topScorerPlaceholder: 'Game Points',
       showDraws: true,
+      drawLabel: 'D',
+      playedLabel: 'P',
+      wonLabel: 'W',
+      lostLabel: 'L',
+    };
+  }
+
+  // 6b. CARROM
+  if (s.includes('carrom')) {
+    const showDraws = allowsDrawPoints || hasRecordedDraws;
+    return {
+      sportKey: 'carrom',
+      scoreForLabel: 'PF',
+      scoreAgainstLabel: 'PA',
+      scoreDiffLabel: 'PD',
+      scoreForTitle: 'Points For (Board Points Won)',
+      scoreAgainstTitle: 'Points Against (Board Points Conceded)',
+      scoreDiffTitle: 'Point Difference (PD = PF - PA)',
+      scoreUnit: 'Points',
+      scoreUnitShort: 'Pts',
+      tieBreakerText: 'Tie-breaker: Point Difference (PD = PF - PA)',
+      topScorerTitle: 'Carrom Master • Top Scorer',
+      topScorerAwardEmoji: '🎯',
+      topScorerPlaceholder: 'Points',
+      showDraws,
+      drawLabel: 'D',
+      playedLabel: 'P',
+      wonLabel: 'W',
+      lostLabel: 'L',
+      supportsSetScoring: true,
+      setUnitLabel: 'Board',
+      defaultNumSets: 3,
+      allowedSetCounts: [1, 3, 5],
+    };
+  }
+
+  // 6c. SWIMMING
+  if (s.includes('swim')) {
+    return {
+      sportKey: 'swimming',
+      scoreForLabel: 'PF',
+      scoreAgainstLabel: 'PA',
+      scoreDiffLabel: 'PD',
+      scoreForTitle: 'Points For',
+      scoreAgainstTitle: 'Points Against',
+      scoreDiffTitle: 'Point Difference (PD = PF - PA)',
+      scoreUnit: 'Points',
+      scoreUnitShort: 'Pts',
+      tieBreakerText: 'Tie-breaker: Points & Event Margin',
+      topScorerTitle: 'Fastest Swimmer • MVP',
+      topScorerAwardEmoji: '🏊',
+      topScorerPlaceholder: 'Points',
+      showDraws: false,
+      drawLabel: 'D',
+      playedLabel: 'P',
+      wonLabel: 'W',
+      lostLabel: 'L',
+    };
+  }
+
+  // 6d. FRISBEE
+  if (s.includes('frisbee')) {
+    const showDraws = allowsDrawPoints || hasRecordedDraws;
+    return {
+      sportKey: 'frisbee',
+      scoreForLabel: 'PF',
+      scoreAgainstLabel: 'PA',
+      scoreDiffLabel: 'PD',
+      scoreForTitle: 'Points For (Scores)',
+      scoreAgainstTitle: 'Points Against (Conceded)',
+      scoreDiffTitle: 'Point Difference (PD = PF - PA)',
+      scoreUnit: 'Points',
+      scoreUnitShort: 'Pts',
+      tieBreakerText: 'Tie-breaker: Point Difference (PD = PF - PA)',
+      topScorerTitle: 'Ultimate MVP • Top Scorer',
+      topScorerAwardEmoji: '🥏',
+      topScorerPlaceholder: 'Points',
+      showDraws,
       drawLabel: 'D',
       playedLabel: 'P',
       wonLabel: 'W',

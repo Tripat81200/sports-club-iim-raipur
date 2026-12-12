@@ -47,7 +47,20 @@ export const EventConfig: React.FC<EventConfigProps> = ({
     }
   };
 
-  const sportsList = ['Football', 'Cricket', 'Basketball', 'Volleyball', 'Badminton', 'Table Tennis', 'Chess'];
+  const sportsList = [
+    'Football',
+    'Cricket',
+    'Basketball',
+    'Volleyball',
+    'Badminton',
+    'Table Tennis',
+    'Chess',
+    'Throwball',
+    'Carrom',
+    'Swimming',
+    'Squash',
+    'Frisbee',
+  ];
 
   return (
     <div className="bg-slate-900/80 rounded-2xl border border-slate-800 p-6 shadow-xl">
