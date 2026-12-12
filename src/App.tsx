@@ -258,7 +258,10 @@ export function App() {
         selectedEvent={selectedEvent}
         onSelectEvent={handleSelectEvent}
         activePortal={activePortal}
-        onChangePortal={(p) => setActivePortal(p)}
+        onChangePortal={(p) => {
+          setActivePortal(p);
+          if (p === 'public') loadEventData();
+        }}
         onOpenCreateEvent={() => {
           if (isAdminAuthenticated) {
             setActivePortal('admin');
