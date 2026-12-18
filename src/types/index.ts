@@ -27,6 +27,9 @@ export interface SubEventGame {
   winnerTeamName?: string | null;
   runnerUpTeamId?: string | null;
   runnerUpTeamName?: string | null;
+  scheduledDate?: string;
+  scheduledTime?: string;
+  venueLocation?: string;
 }
 
 export interface TournamentEvent {

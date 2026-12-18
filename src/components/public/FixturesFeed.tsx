@@ -28,7 +28,29 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
 
   const todayStr = new Date().toISOString().split('T')[0];
   const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-  const uniqueDates = Array.from(new Set(fixtures.map((f) => f.scheduledDate).filter(Boolean))).sort();
+  const directScheduledGames = isSectionWars
+    ? subEvents.filter((g) => g.scoringType === 'direct' && Boolean(g.scheduledDate))
+    : [];
+  const uniqueDates = Array.from(
+    new Set([
+      ...fixtures.map((f) => f.scheduledDate).filter(Boolean),
+      ...directScheduledGames.map((g) => g.scheduledDate!).filter(Boolean),
+    ])
+  ).sort();
+
+  const filteredDirectGames = directScheduledGames.filter((g) => {
+    if (activeTab === 'live') return false;
+    if (activeTab === 'upcoming' && g.status === 'completed') return false;
+    if (activeTab === 'completed' && g.status !== 'completed') return false;
+    if (selectedSubEvent !== 'all' && g.id !== selectedSubEvent) return false;
+    if (selectedDate !== 'all' && g.scheduledDate !== selectedDate) return false;
+    if (selectedRound !== 'all') return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      if (!g.name.toLowerCase().includes(q) && !(g.venueLocation || '').toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
 
   // Unique rounds
   const rounds = Array.from(new Set(fixtures.map((f) => f.roundName))).filter(Boolean);
@@ -201,7 +223,7 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
       </div>
 
       {/* Fixtures Grid */}
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && filteredDirectGames.length === 0 ? (
         <div className="py-12 text-center text-slate-500">
           <Calendar className="w-8 h-8 mx-auto mb-2 opacity-30" />
           <div className="text-sm font-semibold">No matches found</div>
@@ -209,6 +231,55 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredDirectGames.map((g) => (
+            <div
+              key={g.id}
+              className="relative rounded-2xl p-5 border bg-slate-950/80 border-purple-500/30 hover:border-purple-400/50 transition-all"
+            >
+              <div className="flex items-center justify-between text-xs mb-3 gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    {g.name}
+                  </span>
+                  <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px]">
+                    Direct Event
+                  </span>
+                </div>
+                {g.status === 'completed' ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-emerald-400 border border-emerald-500/30">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Final
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900 text-slate-400 border border-slate-800">
+                    <Clock className="w-3 h-3 text-amber-400" />
+                    {g.scheduledTime || 'TBD'}
+                  </span>
+                )}
+              </div>
+
+              <div className="text-sm font-bold text-white mb-2">
+                All Sections (Section A – Section E)
+              </div>
+              <div className="text-xs text-slate-400 flex items-center gap-3 flex-wrap mb-2">
+                <span>📅 {g.scheduledDate}</span>
+                {g.scheduledTime && <span>⏰ {g.scheduledTime}</span>}
+                {g.venueLocation && <span>📍 {g.venueLocation}</span>}
+              </div>
+              {g.status === 'completed' && g.winnerTeamName ? (
+                <div className="pt-2 border-t border-slate-800/80 text-xs flex flex-wrap gap-3">
+                  <span className="text-emerald-400 font-bold">🥇 {g.winnerTeamName} (+{g.winnerPoints} pts)</span>
+                  {g.runnerUpTeamName && (
+                    <span className="text-slate-300 font-semibold">🥈 {g.runnerUpTeamName} (+{g.runnerUpPoints} pts)</span>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[11px] text-amber-400/90 font-semibold">
+                  🏆 {g.winnerPoints} pts (Winner) • {g.runnerUpPoints} pts (Runner-Up)
+                </div>
+              )}
+            </div>
+          ))}
           {filtered.map((fixture) => {
             const isLive = fixture.status === 'live';
             const isCompleted = fixture.status === 'completed';

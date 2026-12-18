@@ -451,6 +451,13 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                       {g.winnerPoints} / {g.runnerUpPoints} pts
                     </span>
                   </div>
+                  {g.scheduledDate && (
+                    <div className="text-[11px] text-slate-400 mb-1.5 flex items-center gap-1.5 flex-wrap">
+                      <span>📅 {g.scheduledDate}</span>
+                      {g.scheduledTime && <span>• ⏰ {g.scheduledTime}</span>}
+                      {g.venueLocation && <span>• 📍 {g.venueLocation}</span>}
+                    </div>
+                  )}
                   {g.status === 'completed' && g.winnerTeamName ? (
                     <div className="space-y-1 text-xs">
                       <div className="text-emerald-400 font-bold">🥇 {g.winnerTeamName} (+{g.winnerPoints})</div>

@@ -373,6 +373,46 @@ export const SectionWarsGamesManager: React.FC<SectionWarsGamesManagerProps> = (
                       </span>
                     )}
                   </div>
+
+                  {/* Direct Event Schedule Inputs (Date, Time, Venue) */}
+                  {game.scoringType === 'direct' && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <input
+                        type="date"
+                        aria-label={`Date for ${game.name}`}
+                        defaultValue={game.scheduledDate || ''}
+                        onBlur={(e) => {
+                          if (e.target.value !== (game.scheduledDate || '')) {
+                            handleUpdateGame(game.id, { scheduledDate: e.target.value });
+                          }
+                        }}
+                        className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200"
+                      />
+                      <input
+                        type="time"
+                        aria-label={`Time for ${game.name}`}
+                        defaultValue={game.scheduledTime || ''}
+                        onBlur={(e) => {
+                          if (e.target.value !== (game.scheduledTime || '')) {
+                            handleUpdateGame(game.id, { scheduledTime: e.target.value });
+                          }
+                        }}
+                        className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200"
+                      />
+                      <input
+                        type="text"
+                        aria-label={`Venue for ${game.name}`}
+                        placeholder="Venue (e.g. Swimming Pool)"
+                        defaultValue={game.venueLocation || ''}
+                        onBlur={(e) => {
+                          if (e.target.value !== (game.venueLocation || '')) {
+                            handleUpdateGame(game.id, { venueLocation: e.target.value });
+                          }
+                        }}
+                        className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-slate-200 w-44"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Middle: Points Configuration */}

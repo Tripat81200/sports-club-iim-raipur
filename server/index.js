@@ -838,24 +838,39 @@ app.get('/api/broadcasts/day-schedule/:eventId', (req, res) => {
 
   const dayFixtures = db.fixtures
     .filter((f) => f.eventId === eventId && f.scheduledDate === targetDate)
-    .sort((a, b) => String(a.scheduledTime || '00:00').localeCompare(String(b.scheduledTime || '00:00')));
+    .map((f) => ({
+      time: f.scheduledTime || 'TBD',
+      label: `${f.subEventName ? `[${f.subEventName}] ` : ''}*${f.homeTeamName}* vs *${f.awayTeamName}*`,
+      detail: `${f.roundName || 'Match'} • 📍 ${f.venueLocation || event.venue}`,
+    }));
+
+  const dayDirectGames = (Array.isArray(event.subEvents) ? event.subEvents : [])
+    .filter((g) => g.scoringType === 'direct' && g.scheduledDate === targetDate)
+    .map((g) => ({
+      time: g.scheduledTime || 'TBD',
+      label: `[${g.name}] *All Sections (A–E)*`,
+      detail: `Direct Event (${g.winnerPoints}/${g.runnerUpPoints} pts) • 📍 ${g.venueLocation || event.venue}`,
+    }));
+
+  const combinedSchedule = [...dayFixtures, ...dayDirectGames].sort((a, b) =>
+    String(a.time).localeCompare(String(b.time))
+  );
 
   let text = `📅 *${event.name.toUpperCase()} — SCHEDULE FOR ${targetDate}*\n`;
   text += `🏆 *SPORTS CLUB IIM RAIPUR*\n\n`;
 
-  if (dayFixtures.length === 0) {
-    text += `No matches scheduled for ${targetDate} yet.\n`;
+  if (combinedSchedule.length === 0) {
+    text += `No matches or events scheduled for ${targetDate} yet.\n`;
   } else {
-    dayFixtures.forEach((f, idx) => {
-      const gameTag = f.subEventName ? `[${f.subEventName}] ` : '';
-      text += `${idx + 1}. ⏰ *${f.scheduledTime || 'TBD'}* | ${gameTag}*${f.homeTeamName}* vs *${f.awayTeamName}*\n`;
-      text += `   📌 ${f.roundName || 'Match'} • 📍 ${f.venueLocation || event.venue}\n`;
+    combinedSchedule.forEach((item, idx) => {
+      text += `${idx + 1}. ⏰ *${item.time}* | ${item.label}\n`;
+      text += `   📌 ${item.detail}\n`;
     });
   }
 
   text += `\n🔗 *Live Points Table & Fixtures:* https://sports-club-iim-raipur.onrender.com/?mode=fan\n\n_Regards,_\n*Sports Club IIM Raipur*`;
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-  res.json({ date: targetDate, count: dayFixtures.length, text, whatsappUrl });
+  res.json({ date: targetDate, count: combinedSchedule.length, text, whatsappUrl });
 });
 
 app.get('/api/broadcasts/championship/:eventId', (req, res) => {
