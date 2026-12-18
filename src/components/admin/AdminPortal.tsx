@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Settings, Users, Calendar, Send, Trophy, Award, Sparkles, Crown } from 'lucide-react';
+import { Settings, Users, Calendar, Send, Trophy, Award, Sparkles, Crown, Layers } from 'lucide-react';
 import { EventConfig } from './EventConfig';
 import { RosterManager } from './RosterManager';
 import { FixtureManager } from './FixtureManager';
 import { BroadcastStudio } from './BroadcastStudio';
 import { TournamentConclusionModal } from './TournamentConclusionModal';
+import { SectionWarsGamesManager } from './SectionWarsGamesManager';
 import { TournamentEvent, Team, Fixture, StandingsRow } from '../../types';
 import { TeamBadge } from '../common/TeamBadge';
 import { getSportConfig } from '../../utils/sportsConfig';
@@ -33,7 +34,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onDeleteEvent,
 }) => {
   const sportConfig = currentEvent ? getSportConfig(currentEvent.sport) : null;
-  const [adminTab, setAdminTab] = useState<'config' | 'rosters' | 'fixtures' | 'broadcast' | 'conclusion'>('fixtures');
+  const isSectionWars = currentEvent?.tournamentMode === 'section_wars' || currentEvent?.format === 'section_wars';
+  const [adminTab, setAdminTab] = useState<'config' | 'games' | 'rosters' | 'fixtures' | 'broadcast' | 'conclusion'>('fixtures');
+  const [selectedSubEventFilter, setSelectedSubEventFilter] = useState<string>('all');
   const [selectedBroadcastFixtureId, setSelectedBroadcastFixtureId] = useState<string | undefined>();
   const [showConclusionModal, setShowConclusionModal] = useState(false);
 
@@ -60,13 +63,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             key: 'config',
             label: '1. Event & Scoring Engine',
             icon: Settings,
-            badge: currentEvent.sport,
+            badge: isSectionWars ? 'Multi-Game' : currentEvent.sport,
           },
+          ...(isSectionWars
+            ? [
+                {
+                  key: 'games',
+                  label: 'Games & Points',
+                  icon: Layers,
+                  badge: `${(currentEvent.subEvents || []).length} Games`,
+                },
+              ]
+            : []),
           {
             key: 'rosters',
-            label: '2. Teams & Rosters',
+            label: isSectionWars ? '2. Sections (A–E)' : '2. Teams & Rosters',
             icon: Users,
-            badge: `${teams.length} Teams`,
+            badge: `${teams.length} ${isSectionWars ? 'Sections' : 'Teams'}`,
           },
           {
             key: 'fixtures',
@@ -137,6 +150,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         />
       )}
 
+      {adminTab === 'games' && isSectionWars && (
+        <SectionWarsGamesManager
+          currentEvent={currentEvent}
+          teams={teams}
+          onUpdateEvent={onUpdateEvent}
+          onRefreshAll={onRefreshAll}
+          onOpenGameFixtures={(subEventId) => {
+            setSelectedSubEventFilter(subEventId);
+            setAdminTab('fixtures');
+          }}
+        />
+      )}
+
       {adminTab === 'rosters' && (
         <RosterManager
           currentEvent={currentEvent}
@@ -153,6 +179,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           onRefreshFixtures={onRefreshAll}
           onRefreshStandings={onRefreshAll}
           onNavigateToBroadcast={navigateToBroadcast}
+          initialSubEventId={selectedSubEventFilter}
         />
       )}
 

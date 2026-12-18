@@ -6,6 +6,7 @@ import { BackupModal } from './components/common/BackupModal';
 import { TournamentEvent, Team, Fixture, StandingsRow } from './types';
 import { api } from './services/api';
 import { Trophy, Check } from 'lucide-react';
+import { SECTION_WARS_DEFAULT_SECTIONS } from './utils/sectionWarsPresets';
 
 export function App() {
   const [events, setEvents] = useState<TournamentEvent[]>([]);
@@ -225,8 +226,21 @@ export function App() {
 
   const handleCreateNewEvent = async (newEvent: Partial<TournamentEvent>) => {
     const res = await api.createEvent(newEvent);
+    if (res.tournamentMode === 'section_wars' || res.format === 'section_wars') {
+      for (const sec of SECTION_WARS_DEFAULT_SECTIONS) {
+        await api.createTeam({
+          eventId: res.id,
+          name: sec.name,
+          shortCode: sec.shortCode,
+          color: sec.color,
+          owner: `${sec.name} Rep`,
+          coOwner: '',
+          players: [],
+        }).catch(() => null);
+      }
+    }
     await loadEvents();
-    setSelectedEvent(res);
+    handleSelectEvent(res);
   };
 
   const handleDeleteEvent = async (eventId: string) => {

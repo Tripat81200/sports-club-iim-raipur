@@ -168,6 +168,8 @@ app.post('/api/events', (req, res) => {
     id: `evt_${Date.now()}`,
     name: req.body.name || 'New Tournament',
     sport: req.body.sport || 'Football',
+    tournamentMode: req.body.tournamentMode || (req.body.format === 'section_wars' ? 'section_wars' : 'standard'),
+    subEvents: Array.isArray(req.body.subEvents) ? req.body.subEvents : [],
     startDate: req.body.startDate || new Date().toISOString().split('T')[0],
     endDate: req.body.endDate || new Date().toISOString().split('T')[0],
     venue: req.body.venue || 'IIM Raipur Sports Complex',
@@ -343,6 +345,8 @@ app.post('/api/fixtures', (req, res) => {
   const newFixture = {
     id: `fix_${Date.now()}`,
     eventId: req.body.eventId,
+    ...(req.body.subEventId ? { subEventId: req.body.subEventId } : {}),
+    ...(req.body.subEventName ? { subEventName: req.body.subEventName } : {}),
     roundNumber: Number(req.body.roundNumber || 1),
     roundName: req.body.roundName || 'Special Match',
     homeTeamId: req.body.homeTeamId,
@@ -378,6 +382,8 @@ app.post('/api/fixtures/bulk', (req, res) => {
   }
 
   const eventTeams = db.teams.filter((t) => t.eventId === eventId);
+  const targetEvent = db.events.find((e) => e.id === eventId);
+  const eventSubEvents = Array.isArray(targetEvent?.subEvents) ? targetEvent.subEvents : [];
 
   if (replaceExisting) {
     db.fixtures = db.fixtures.filter((f) => f.eventId !== eventId);
@@ -409,9 +415,23 @@ app.post('/api/fixtures/bulk', (req, res) => {
     const hasAwayScore = f.awayScore !== undefined && f.awayScore !== '' && f.awayScore !== null;
     const isCompleted = f.status === 'completed' || (hasHomeScore && hasAwayScore);
 
+    const rawGameName = String(f.subEventName || f.game || f['Game'] || f['Game / Category'] || f['Category'] || '').trim();
+    const matchedSubEvent = f.subEventId
+      ? eventSubEvents.find((g) => g.id === f.subEventId)
+      : rawGameName
+      ? eventSubEvents.find((g) => g.name.trim().toLowerCase() === rawGameName.toLowerCase())
+      : null;
+
     const newFixture = {
       id: `fix_${baseTime}_${i}_${Math.random().toString(36).substr(2, 4)}`,
       eventId,
+      ...(matchedSubEvent
+        ? { subEventId: matchedSubEvent.id, subEventName: matchedSubEvent.name }
+        : f.subEventId
+        ? { subEventId: f.subEventId, subEventName: f.subEventName || rawGameName }
+        : rawGameName
+        ? { subEventName: rawGameName }
+        : {}),
       roundNumber: Number(f.roundNumber || i + 1),
       roundName: f.roundName || f['Round'] || f['Stage'] || `Match ${i + 1}`,
       homeTeamId: homeTeam ? homeTeam.id : (f.homeTeamId || `custom_${baseTime}_h${i}`),
@@ -496,6 +516,49 @@ app.put('/api/fixtures/:id', (req, res) => {
     homeTeamName: hName,
     awayTeamName: aName,
   };
+
+  // Auto-conclude a Section Wars sub-event game when its Final match is completed with a winner
+  const updatedFix = db.fixtures[idx];
+  const parentEventIdx = db.events.findIndex((e) => e.id === updatedFix.eventId);
+  if (parentEventIdx !== -1 && updatedFix.subEventId && updatedFix.status === 'completed') {
+    const parentEvent = db.events[parentEventIdx];
+    const rLower = String(updatedFix.roundName || '').toLowerCase();
+    const isFinalMatch = rLower.includes('final') && !rLower.includes('semi') && !rLower.includes('quarter');
+
+    if (isFinalMatch && Array.isArray(parentEvent.subEvents)) {
+      const subIdx = parentEvent.subEvents.findIndex((g) => g.id === updatedFix.subEventId);
+      if (subIdx !== -1) {
+        let winId = null;
+        let runId = null;
+        if (updatedFix.homeScore !== null && updatedFix.awayScore !== null) {
+          if (Number(updatedFix.homeScore) > Number(updatedFix.awayScore)) {
+            winId = updatedFix.homeTeamId;
+            runId = updatedFix.awayTeamId;
+          } else if (Number(updatedFix.awayScore) > Number(updatedFix.homeScore)) {
+            winId = updatedFix.awayTeamId;
+            runId = updatedFix.homeTeamId;
+          }
+        } else if (!updatedFix.isDraw && updatedFix.winnerTeamId) {
+          winId = updatedFix.winnerTeamId;
+          runId = winId === updatedFix.homeTeamId ? updatedFix.awayTeamId : updatedFix.homeTeamId;
+        }
+
+        if (winId && runId) {
+          const winName = winId === updatedFix.homeTeamId ? updatedFix.homeTeamName : updatedFix.awayTeamName;
+          const runName = runId === updatedFix.homeTeamId ? updatedFix.homeTeamName : updatedFix.awayTeamName;
+          parentEvent.subEvents[subIdx] = {
+            ...parentEvent.subEvents[subIdx],
+            status: 'completed',
+            winnerTeamId: winId,
+            winnerTeamName: winName,
+            runnerUpTeamId: runId,
+            runnerUpTeamName: runName,
+          };
+        }
+      }
+    }
+  }
+
   writeDb(db);
   res.json(db.fixtures[idx]);
 });
@@ -519,6 +582,74 @@ app.delete('/api/fixtures/event/:eventId', (req, res) => {
 // ========================
 // Helper to compute leaderboard standings
 function computeStandings(event, teams, fixtures) {
+  // SECTION WARS MULTI-GAME CUMULATIVE STANDINGS
+  if (event?.tournamentMode === 'section_wars' || event?.format === 'section_wars') {
+    const table = {};
+    for (const t of teams) {
+      table[t.id] = {
+        teamId: t.id,
+        teamName: t.name,
+        shortCode: t.shortCode,
+        color: t.color,
+        logoUrl: t.logoUrl || null,
+        played: 0,
+        won: 0,
+        drawn: 0,
+        lost: 0,
+        goalsFor: 0,
+        goalsAgainst: 0,
+        goalDifference: 0,
+        bonusPoints: 0,
+        penaltyPoints: 0,
+        points: 0,
+        eventsWon: 0,
+        runnerUpCount: 0,
+        form: [],
+        recentForm: [],
+      };
+    }
+
+    const subEvents = Array.isArray(event.subEvents) ? event.subEvents : [];
+    for (const game of subEvents) {
+      if (game.status !== 'completed') continue;
+
+      if (game.winnerTeamId && table[game.winnerTeamId]) {
+        const wRow = table[game.winnerTeamId];
+        wRow.points += Number(game.winnerPoints || 0);
+        wRow.eventsWon += 1;
+        wRow.won += 1;
+        wRow.played += 1;
+        wRow.form.push('W');
+      }
+      if (game.runnerUpTeamId && table[game.runnerUpTeamId]) {
+        const rRow = table[game.runnerUpTeamId];
+        rRow.points += Number(game.runnerUpPoints || 0);
+        rRow.runnerUpCount += 1;
+        rRow.lost += 1;
+        rRow.played += 1;
+        rRow.form.push('L');
+      }
+    }
+
+    const leaderboard = Object.values(table).map((row) => {
+      row.recentForm = row.form.slice(-5);
+      return row;
+    });
+
+    leaderboard.sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.eventsWon !== a.eventsWon) return b.eventsWon - a.eventsWon;
+      if (b.runnerUpCount !== a.runnerUpCount) return b.runnerUpCount - a.runnerUpCount;
+      return a.teamName.localeCompare(b.teamName);
+    });
+
+    leaderboard.forEach((item, index) => {
+      item.rank = index + 1;
+    });
+
+    return leaderboard;
+  }
+
   const rules = event?.scoringRules || { pointsWin: 3, pointsDraw: 1, pointsLoss: 0, bonusThreshold: 3, bonusPoints: 0, penaltyPoints: 0 };
   const completedFixtures = fixtures.filter(
     (f) =>
@@ -698,6 +829,35 @@ app.get('/api/standings/:eventId', (req, res) => {
 // ========================
 // CHAMPIONSHIP & GRAND FINALE BROADCAST
 // ========================
+app.get('/api/broadcasts/day-schedule/:eventId', (req, res) => {
+  const db = readDb();
+  const { eventId } = req.params;
+  const targetDate = String(req.query.date || new Date(Date.now() + 86400000).toISOString().split('T')[0]).trim();
+  const event = db.events.find((e) => e.id === eventId);
+  if (!event) return res.status(404).json({ error: 'Event not found' });
+
+  const dayFixtures = db.fixtures
+    .filter((f) => f.eventId === eventId && f.scheduledDate === targetDate)
+    .sort((a, b) => String(a.scheduledTime || '00:00').localeCompare(String(b.scheduledTime || '00:00')));
+
+  let text = `📅 *${event.name.toUpperCase()} — SCHEDULE FOR ${targetDate}*\n`;
+  text += `🏆 *SPORTS CLUB IIM RAIPUR*\n\n`;
+
+  if (dayFixtures.length === 0) {
+    text += `No matches scheduled for ${targetDate} yet.\n`;
+  } else {
+    dayFixtures.forEach((f, idx) => {
+      const gameTag = f.subEventName ? `[${f.subEventName}] ` : '';
+      text += `${idx + 1}. ⏰ *${f.scheduledTime || 'TBD'}* | ${gameTag}*${f.homeTeamName}* vs *${f.awayTeamName}*\n`;
+      text += `   📌 ${f.roundName || 'Match'} • 📍 ${f.venueLocation || event.venue}\n`;
+    });
+  }
+
+  text += `\n🔗 *Live Points Table & Fixtures:* https://sports-club-iim-raipur.onrender.com/?mode=fan\n\n_Regards,_\n*Sports Club IIM Raipur*`;
+  const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+  res.json({ date: targetDate, count: dayFixtures.length, text, whatsappUrl });
+});
+
 app.get('/api/broadcasts/championship/:eventId', (req, res) => {
   const db = readDb();
   const event = db.events.find((e) => e.id === req.params.eventId);

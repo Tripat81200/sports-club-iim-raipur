@@ -12,12 +12,29 @@ export interface TeamCapacity {
   max: number;
 }
 
-export type TournamentFormat = 'round_robin' | 'knockout' | 'league_playoffs' | 'double_elimination' | 'exhibition';
+export type TournamentFormat = 'round_robin' | 'knockout' | 'league_playoffs' | 'double_elimination' | 'exhibition' | 'section_wars';
+
+export interface SubEventGame {
+  id: string;
+  name: string;
+  sport: string;
+  category?: string;
+  scoringType: 'bracket' | 'direct';
+  winnerPoints: number;
+  runnerUpPoints: number;
+  status: 'upcoming' | 'ongoing' | 'completed';
+  winnerTeamId?: string | null;
+  winnerTeamName?: string | null;
+  runnerUpTeamId?: string | null;
+  runnerUpTeamName?: string | null;
+}
 
 export interface TournamentEvent {
   id: string;
   name: string;
   sport: string;
+  tournamentMode?: 'standard' | 'section_wars';
+  subEvents?: SubEventGame[];
   startDate: string;
   endDate: string;
   venue: string;
@@ -103,6 +120,8 @@ export interface SetScore {
 export interface Fixture {
   id: string;
   eventId: string;
+  subEventId?: string;
+  subEventName?: string;
   roundNumber: number;
   roundName: string;
   homeTeamId: string;
@@ -145,6 +164,8 @@ export interface StandingsRow {
   bonusPoints: number;
   penaltyPoints: number;
   points: number;
+  eventsWon?: number;
+  runnerUpCount?: number;
   form: ('W' | 'D' | 'L')[];
   recentForm: ('W' | 'D' | 'L')[];
 }

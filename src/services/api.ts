@@ -210,6 +210,12 @@ export const api = {
     return res.json();
   },
 
+  async getDayScheduleBroadcast(eventId: string, date: string): Promise<{ date: string; count: number; text: string; whatsappUrl: string }> {
+    const res = await fetch(`${BASE_URL}/broadcasts/day-schedule/${eventId}?date=${encodeURIComponent(date)}`);
+    if (!res.ok) throw new Error('Failed to generate day schedule broadcast');
+    return res.json();
+  },
+
   // State Sync & Backup
   async exportState(): Promise<{ exportedAt: string; data: { events: any[]; teams: any[]; fixtures: any[] } }> {
     const res = await fetch(`${BASE_URL}/export-state`);

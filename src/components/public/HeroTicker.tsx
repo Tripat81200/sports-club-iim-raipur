@@ -65,14 +65,18 @@ export const HeroTicker: React.FC<HeroTickerProps> = ({ event, fixtures, onSelec
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
               <Trophy className="w-3.5 h-3.5" />
-              {event.sport} Championship
+              {event.tournamentMode === 'section_wars' || event.format === 'section_wars'
+                ? 'Section Wars • Multi-Game'
+                : `${event.sport} Championship`}
             </span>
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700">
               <MapPin className="w-3.5 h-3.5 text-amber-400" />
               {event.venue}
             </span>
             <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800/80 text-slate-400 border border-slate-700 capitalize">
-              Format: {event.format.replace('_', ' ')}
+              {event.tournamentMode === 'section_wars' || event.format === 'section_wars'
+                ? `${(event.subEvents || []).length} Games & Categories`
+                : `Format: ${event.format.replace('_', ' ')}`}
             </span>
           </div>
 

@@ -25,6 +25,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'standings' | 'performers'>('standings');
   const isCompleted = event?.status === 'completed' || Boolean(event?.winnerTeamName);
+  const isSectionWars = event?.tournamentMode === 'section_wars' || event?.format === 'section_wars';
   const sportConfig = useMemo(
     () => getSportConfig(sport, scoringRules, standings),
     [sport, scoringRules, standings]
@@ -150,13 +151,17 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                 }`}
               >
                 <Flame className="w-3.5 h-3.5" />
-                <span>Top Performers</span>
+                <span>{isSectionWars ? 'Games & Winners' : 'Top Performers'}</span>
               </button>
             </div>
           </div>
           <p className="text-xs text-slate-400 mt-1">
             {activeTab === 'standings'
-              ? 'Official points table calculated in real time based on active tournament regulations'
+              ? isSectionWars
+                ? 'Cumulative Section Wars leaderboard across all completed sports & categories'
+                : 'Official points table calculated in real time based on active tournament regulations'
+              : isSectionWars
+              ? 'All sports & categories under Section Wars with Winner & Runner-Up points'
               : `Top individual performer stats & leaderboards for ${sport}`}
           </p>
         </div>
@@ -165,19 +170,28 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
         {activeTab === 'standings' && (
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px] text-slate-300 font-semibold shrink-0 flex-wrap">
             <Info className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>
-              Win: <b className="text-emerald-400">{scoringRules.pointsWin} pts</b>
-              {sportConfig.showDraws && scoringRules.pointsDraw > 0 && (
-                <> • Draw: <b className="text-amber-400">{scoringRules.pointsDraw} pt</b></>
-              )}
-              {scoringRules.pointsLoss !== undefined && (
-                <> • Loss: <b className="text-slate-400">{scoringRules.pointsLoss} pt</b></>
-              )}
-              {scoringRules.bonusPoints > 0 && (
-                <> • Bonus: <b className="text-cyan-400">+{scoringRules.bonusPoints} pt</b> (diff &ge; {scoringRules.bonusThreshold})</>
-              )}
-              <> • <span className="text-emerald-400 font-bold">{sportConfig.tieBreakerText}</span></>
-            </span>
+            {isSectionWars ? (
+              <span>
+                Points awarded to each game&apos;s <b className="text-emerald-400">Winner &amp; Runner-Up</b> •{' '}
+                <span className="text-emerald-400 font-bold">
+                  {(event?.subEvents || []).filter((g) => g.status === 'completed').length}/{(event?.subEvents || []).length} Games Completed
+                </span>
+              </span>
+            ) : (
+              <span>
+                Win: <b className="text-emerald-400">{scoringRules.pointsWin} pts</b>
+                {sportConfig.showDraws && scoringRules.pointsDraw > 0 && (
+                  <> • Draw: <b className="text-amber-400">{scoringRules.pointsDraw} pt</b></>
+                )}
+                {scoringRules.pointsLoss !== undefined && (
+                  <> • Loss: <b className="text-slate-400">{scoringRules.pointsLoss} pt</b></>
+                )}
+                {scoringRules.bonusPoints > 0 && (
+                  <> • Bonus: <b className="text-cyan-400">+{scoringRules.bonusPoints} pt</b> (diff &ge; {scoringRules.bonusThreshold})</>
+                )}
+                <> • <span className="text-emerald-400 font-bold">{sportConfig.tieBreakerText}</span></>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -205,18 +219,28 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
           <thead>
             <tr className="bg-slate-950/60 text-[11px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800">
               <th className="py-3.5 px-4 text-center w-12">#</th>
-              <th className="py-3.5 px-4">Club / Team</th>
-              <th className="py-3.5 px-3 text-center" title="Matches Played">{sportConfig.playedLabel}</th>
-              <th className="py-3.5 px-3 text-center text-emerald-400" title="Matches Won">{sportConfig.wonLabel}</th>
-              {sportConfig.showDraws && (
-                <th className="py-3.5 px-3 text-center text-amber-400" title="Matches Drawn / Tied">{sportConfig.drawLabel}</th>
+              <th className="py-3.5 px-4">{isSectionWars ? 'Section' : 'Club / Team'}</th>
+              {isSectionWars ? (
+                <>
+                  <th className="py-3.5 px-3 text-center text-amber-400" title="Games Won (1st Place)">🥇 Won</th>
+                  <th className="py-3.5 px-3 text-center text-slate-300" title="Runner-Up Finishes (2nd Place)">🥈 Runner-Up</th>
+                  <th className="py-3.5 px-4 text-center font-black text-emerald-400 bg-emerald-950/20" title="Cumulative Section Wars Points">Total PTS</th>
+                </>
+              ) : (
+                <>
+                  <th className="py-3.5 px-3 text-center" title="Matches Played">{sportConfig.playedLabel}</th>
+                  <th className="py-3.5 px-3 text-center text-emerald-400" title="Matches Won">{sportConfig.wonLabel}</th>
+                  {sportConfig.showDraws && (
+                    <th className="py-3.5 px-3 text-center text-amber-400" title="Matches Drawn / Tied">{sportConfig.drawLabel}</th>
+                  )}
+                  <th className="py-3.5 px-3 text-center text-rose-400" title="Matches Lost">{sportConfig.lostLabel}</th>
+                  <th className="py-3.5 px-3 text-center hidden md:table-cell" title={sportConfig.scoreForTitle}>{sportConfig.scoreForLabel}</th>
+                  <th className="py-3.5 px-3 text-center hidden md:table-cell" title={sportConfig.scoreAgainstTitle}>{sportConfig.scoreAgainstLabel}</th>
+                  <th className="py-3.5 px-3 text-center font-bold" title={sportConfig.scoreDiffTitle}>{sportConfig.scoreDiffLabel}</th>
+                  <th className="py-3.5 px-4 text-center font-black text-emerald-400 bg-emerald-950/20" title="Tournament Points">PTS</th>
+                  <th className="py-3.5 px-4 text-center hidden sm:table-cell" title="Recent Match Form">Form</th>
+                </>
               )}
-              <th className="py-3.5 px-3 text-center text-rose-400" title="Matches Lost">{sportConfig.lostLabel}</th>
-              <th className="py-3.5 px-3 text-center hidden md:table-cell" title={sportConfig.scoreForTitle}>{sportConfig.scoreForLabel}</th>
-              <th className="py-3.5 px-3 text-center hidden md:table-cell" title={sportConfig.scoreAgainstTitle}>{sportConfig.scoreAgainstLabel}</th>
-              <th className="py-3.5 px-3 text-center font-bold" title={sportConfig.scoreDiffTitle}>{sportConfig.scoreDiffLabel}</th>
-              <th className="py-3.5 px-4 text-center font-black text-emerald-400 bg-emerald-950/20" title="Tournament Points">PTS</th>
-              <th className="py-3.5 px-4 text-center hidden sm:table-cell" title="Recent Match Form">Form</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60 text-sm font-medium">
@@ -299,57 +323,73 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                       </div>
                     </td>
 
-                    {/* P, W, D (if applicable), L */}
-                    <td className="py-3.5 px-3 text-center text-slate-300 font-semibold">{row.played}</td>
-                    <td className="py-3.5 px-3 text-center text-emerald-400 font-semibold">{row.won}</td>
-                    {sportConfig.showDraws && (
-                      <td className="py-3.5 px-3 text-center text-amber-400 font-semibold">{row.drawn}</td>
-                    )}
-                    <td className="py-3.5 px-3 text-center text-rose-400 font-semibold">{row.lost}</td>
-
-                    {/* GF, GA */}
-                    <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs hidden md:table-cell">
-                      {row.goalsFor}
-                    </td>
-                    <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs hidden md:table-cell">
-                      {row.goalsAgainst}
-                    </td>
-
-                    {/* GD */}
-                    <td className="py-3.5 px-3 text-center font-mono font-bold text-xs">
-                      <span className={row.goalDifference > 0 ? 'text-emerald-400' : row.goalDifference < 0 ? 'text-rose-400' : 'text-slate-400'}>
-                        {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
-                      </span>
-                    </td>
-
-                    {/* Points */}
-                    <td className="py-3.5 px-4 text-center font-black text-base text-emerald-300 font-mono bg-emerald-950/20">
-                      {row.points}
-                    </td>
-
-                    {/* Form Pills */}
-                    <td className="py-3.5 px-4 text-center hidden sm:table-cell">
-                      <div className="flex items-center justify-center gap-1">
-                        {row.recentForm && row.recentForm.length > 0 ? (
-                          row.recentForm.map((result, idx) => (
-                            <span
-                              key={idx}
-                              className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-black uppercase ${
-                                result === 'W'
-                                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                                  : result === 'D'
-                                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                                  : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
-                              }`}
-                            >
-                              {result}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="text-slate-500 text-xs">-</span>
+                    {isSectionWars ? (
+                      <>
+                        <td className="py-3.5 px-3 text-center text-amber-400 font-black">
+                          {row.eventsWon ?? row.won}
+                        </td>
+                        <td className="py-3.5 px-3 text-center text-slate-300 font-bold">
+                          {row.runnerUpCount ?? row.lost}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-black text-lg text-emerald-300 font-mono bg-emerald-950/20">
+                          {row.points}
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        {/* P, W, D (if applicable), L */}
+                        <td className="py-3.5 px-3 text-center text-slate-300 font-semibold">{row.played}</td>
+                        <td className="py-3.5 px-3 text-center text-emerald-400 font-semibold">{row.won}</td>
+                        {sportConfig.showDraws && (
+                          <td className="py-3.5 px-3 text-center text-amber-400 font-semibold">{row.drawn}</td>
                         )}
-                      </div>
-                    </td>
+                        <td className="py-3.5 px-3 text-center text-rose-400 font-semibold">{row.lost}</td>
+
+                        {/* GF, GA */}
+                        <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs hidden md:table-cell">
+                          {row.goalsFor}
+                        </td>
+                        <td className="py-3.5 px-3 text-center text-slate-400 font-mono text-xs hidden md:table-cell">
+                          {row.goalsAgainst}
+                        </td>
+
+                        {/* GD */}
+                        <td className="py-3.5 px-3 text-center font-mono font-bold text-xs">
+                          <span className={row.goalDifference > 0 ? 'text-emerald-400' : row.goalDifference < 0 ? 'text-rose-400' : 'text-slate-400'}>
+                            {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
+                          </span>
+                        </td>
+
+                        {/* Points */}
+                        <td className="py-3.5 px-4 text-center font-black text-base text-emerald-300 font-mono bg-emerald-950/20">
+                          {row.points}
+                        </td>
+
+                        {/* Form Pills */}
+                        <td className="py-3.5 px-4 text-center hidden sm:table-cell">
+                          <div className="flex items-center justify-center gap-1">
+                            {row.recentForm && row.recentForm.length > 0 ? (
+                              row.recentForm.map((result, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-black uppercase ${
+                                    result === 'W'
+                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                                      : result === 'D'
+                                      ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                                      : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
+                                  }`}
+                                >
+                                  {result}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-slate-500 text-xs">-</span>
+                            )}
+                          </div>
+                        </td>
+                      </>
+                    )}
                   </tr>
                 );
               })
@@ -360,18 +400,72 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
 
       {/* Qualification note */}
       <div className="p-3.5 bg-slate-950/50 border-t border-slate-800/80 text-[11px] text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <span className="flex items-center gap-2 flex-wrap">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/40 border border-emerald-500 shrink-0" />
-          <span>Ranks 1 to 4 advance to Playoffs / Semifinals</span>
-          {sport.toLowerCase().includes('foot') && (
-            <span className="text-slate-400">
-              • Ranking priority: <b className="text-emerald-400">PTS</b> &gt; <b className="text-amber-400">GD</b> (Goals Scored - Goals Conceded) &gt; <b className="text-slate-300">GF</b>
+        {isSectionWars ? (
+          <>
+            <span className="flex items-center gap-2 flex-wrap">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400/60 border border-amber-400 shrink-0" />
+              <span>Cumulative points across all Section Wars games &amp; categories</span>
+              <span className="text-slate-400">
+                • Tie-breaker: <b className="text-emerald-400">Total PTS</b> &gt; <b className="text-amber-400">Games Won</b> &gt; <b className="text-slate-300">Runner-Up</b>
+              </span>
             </span>
-          )}
-        </span>
-        <span className="text-slate-500 shrink-0">Tap any team to view full squad & managers</span>
+            <span className="text-slate-500 shrink-0">Switch to &ldquo;Games &amp; Winners&rdquo; tab for game-wise breakdown</span>
+          </>
+        ) : (
+          <>
+            <span className="flex items-center gap-2 flex-wrap">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/40 border border-emerald-500 shrink-0" />
+              <span>Ranks 1 to 4 advance to Playoffs / Semifinals</span>
+              {sport.toLowerCase().includes('foot') && (
+                <span className="text-slate-400">
+                  • Ranking priority: <b className="text-emerald-400">PTS</b> &gt; <b className="text-amber-400">GD</b> (Goals Scored - Goals Conceded) &gt; <b className="text-slate-300">GF</b>
+                </span>
+              )}
+            </span>
+            <span className="text-slate-500 shrink-0">Tap any team to view full squad &amp; managers</span>
+          </>
+        )}
       </div>
       </>
+      ) : isSectionWars ? (
+        /* TAB 2 (SECTION WARS): GAMES & WINNERS */
+        <div className="p-4 sm:p-6">
+          {(event?.subEvents || []).length === 0 ? (
+            <div className="py-12 text-center text-slate-500 text-xs">
+              No games configured for Section Wars yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(event?.subEvents || []).map((g) => (
+                <div
+                  key={g.id}
+                  className={`p-3.5 rounded-xl border ${
+                    g.status === 'completed'
+                      ? 'bg-slate-950/90 border-emerald-500/30'
+                      : 'bg-slate-950/50 border-slate-800/80'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-bold text-xs text-white truncate">{g.name}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-amber-400 border border-slate-800 shrink-0">
+                      {g.winnerPoints} / {g.runnerUpPoints} pts
+                    </span>
+                  </div>
+                  {g.status === 'completed' && g.winnerTeamName ? (
+                    <div className="space-y-1 text-xs">
+                      <div className="text-emerald-400 font-bold">🥇 {g.winnerTeamName} (+{g.winnerPoints})</div>
+                      {g.runnerUpTeamName && (
+                        <div className="text-slate-300 font-semibold">🥈 {g.runnerUpTeamName} (+{g.runnerUpPoints})</div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-slate-500 italic">Upcoming / In Progress</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
         /* TAB 2: TOP PERFORMERS & SCORERS */
         <div className="p-6 space-y-6">

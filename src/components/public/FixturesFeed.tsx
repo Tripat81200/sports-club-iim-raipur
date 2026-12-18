@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, MapPin, Trophy, Search, Share2, Radio, CheckCircle2, Star } from 'lucide-react';
-import { Fixture, Team } from '../../types';
+import { Fixture, Team, SubEventGame } from '../../types';
 import { TeamBadge } from '../common/TeamBadge';
 
 interface FixturesFeedProps {
   fixtures: Fixture[];
   teams: Team[];
   eventName: string;
+  subEvents?: SubEventGame[];
+  isSectionWars?: boolean;
   onSelectFixture?: (fixture: Fixture) => void;
 }
 
@@ -14,11 +16,19 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
   fixtures,
   teams,
   eventName,
+  subEvents = [],
+  isSectionWars = false,
   onSelectFixture,
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'live' | 'upcoming' | 'completed'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRound, setSelectedRound] = useState<string>('all');
+  const [selectedSubEvent, setSelectedSubEvent] = useState<string>('all');
+  const [selectedDate, setSelectedDate] = useState<string>('all');
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const uniqueDates = Array.from(new Set(fixtures.map((f) => f.scheduledDate).filter(Boolean))).sort();
 
   // Unique rounds
   const rounds = Array.from(new Set(fixtures.map((f) => f.roundName))).filter(Boolean);
@@ -30,6 +40,12 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
     if (activeTab === 'upcoming' && f.status !== 'scheduled') return false;
     if (activeTab === 'completed' && f.status !== 'completed') return false;
 
+    // Game / Category filter (Section Wars)
+    if (selectedSubEvent !== 'all' && f.subEventId !== selectedSubEvent) return false;
+
+    // Date filter
+    if (selectedDate !== 'all' && f.scheduledDate !== selectedDate) return false;
+
     // Round filter
     if (selectedRound !== 'all' && f.roundName !== selectedRound) return false;
 
@@ -39,7 +55,8 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
       const matchHome = f.homeTeamName?.toLowerCase().includes(q);
       const matchAway = f.awayTeamName?.toLowerCase().includes(q);
       const matchVenue = f.venueLocation?.toLowerCase().includes(q);
-      if (!matchHome && !matchAway && !matchVenue) return false;
+      const matchGame = f.subEventName?.toLowerCase().includes(q);
+      if (!matchHome && !matchAway && !matchVenue && !matchGame) return false;
     }
 
     return true;
@@ -105,6 +122,36 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
               className="bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500/60 w-48 sm:w-56"
             />
           </div>
+
+          <select
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-300 font-semibold focus:outline-none focus:border-emerald-500/60 cursor-pointer"
+          >
+            <option value="all">All Dates</option>
+            <option value={todayStr}>Today ({todayStr})</option>
+            <option value={tomorrowStr}>Tomorrow ({tomorrowStr})</option>
+            {uniqueDates.filter((d) => d !== todayStr && d !== tomorrowStr).map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+
+          {isSectionWars && subEvents.length > 0 && (
+            <select
+              value={selectedSubEvent}
+              onChange={(e) => setSelectedSubEvent(e.target.value)}
+              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-emerald-300 font-semibold focus:outline-none focus:border-emerald-500/60 cursor-pointer"
+            >
+              <option value="all">All Games</option>
+              {subEvents.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             value={selectedRound}
@@ -181,10 +228,17 @@ export const FixturesFeed: React.FC<FixturesFeedProps> = ({
                 }`}
               >
                 {/* Card Top: Round Name & Status Badge */}
-                <div className="flex items-center justify-between text-xs mb-4">
-                  <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px]">
-                    {fixture.roundName}
-                  </span>
+                <div className="flex items-center justify-between text-xs mb-4 gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    {fixture.subEventName && (
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        {fixture.subEventName}
+                      </span>
+                    )}
+                    <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px]">
+                      {fixture.roundName}
+                    </span>
+                  </div>
 
                   <div className="flex items-center gap-2">
                     {isLive ? (

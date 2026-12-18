@@ -65,6 +65,8 @@ export const PublicPortal: React.FC<PublicPortalProps> = ({
         fixtures={fixtures}
         teams={teams}
         eventName={event.name}
+        subEvents={event.subEvents}
+        isSectionWars={event.tournamentMode === 'section_wars' || event.format === 'section_wars'}
       />
 
       {/* Team Roster Modal */}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Settings, Trophy, Shield, Calendar, MapPin, Check, Plus, AlertCircle, Trash2 } from 'lucide-react';
 import { TournamentEvent, TournamentFormat } from '../../types';
+import { buildPresetSubEvents } from '../../utils/sectionWarsPresets';
 
 interface EventConfigProps {
   currentEvent: TournamentEvent;
@@ -123,6 +124,59 @@ export const EventConfig: React.FC<EventConfigProps> = ({
       )}
 
       <form onSubmit={handleSave} className="space-y-6">
+        {/* Tournament Mode Selector */}
+        <div className="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-bold text-slate-200 uppercase tracking-wider block">
+              Tournament Structure
+            </span>
+            <span className="text-[11px] text-slate-400">
+              Choose Standard Single-Sport or Section Wars (Multi-Game Cumulative Points)
+            </span>
+          </div>
+          <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() =>
+                setFormData({
+                  ...formData,
+                  tournamentMode: 'standard',
+                  format: formData.format === 'section_wars' ? 'league_playoffs' : formData.format,
+                })
+              }
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                (formData.tournamentMode || 'standard') === 'standard'
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Standard Single-Sport
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const existingSubs = formData.subEvents && formData.subEvents.length > 0
+                  ? formData.subEvents
+                  : buildPresetSubEvents();
+                setFormData({
+                  ...formData,
+                  tournamentMode: 'section_wars',
+                  format: 'section_wars',
+                  sport: 'Multi-Sport',
+                  subEvents: existingSubs,
+                });
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                formData.tournamentMode === 'section_wars'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Section Wars (Multi-Game)
+            </button>
+          </div>
+        </div>
+
         {/* Basic Details */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>

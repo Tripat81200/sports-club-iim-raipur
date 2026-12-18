@@ -34,6 +34,7 @@ interface FixtureManagerProps {
   onRefreshFixtures: () => void;
   onRefreshStandings: () => void;
   onNavigateToBroadcast?: (fixtureId: string) => void;
+  initialSubEventId?: string;
 }
 
 export const FixtureManager: React.FC<FixtureManagerProps> = ({
@@ -43,7 +44,29 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   onRefreshFixtures,
   onRefreshStandings,
   onNavigateToBroadcast,
+  initialSubEventId = 'all',
 }) => {
+  const isSectionWars = currentEvent.tournamentMode === 'section_wars' || currentEvent.format === 'section_wars';
+  const subEvents = currentEvent.subEvents || [];
+  const [subEventFilter, setSubEventFilter] = useState<string>(initialSubEventId);
+  const [dateFilter, setDateFilter] = useState<string>('all');
+  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const [shareScheduleDate, setShareScheduleDate] = useState<string>(tomorrowStr);
+  const [isSharingSchedule, setIsSharingSchedule] = useState(false);
+
+  // 5-Section Bracket Generator Modal State
+  const [showBracketModal, setShowBracketModal] = useState(false);
+  const [bracketSubEventId, setBracketSubEventId] = useState<string>(subEvents[0]?.id || '');
+  const [bracketDate, setBracketDate] = useState<string>(tomorrowStr);
+  const [bracketTime, setBracketTime] = useState<string>('17:00');
+  const [bracketVenue, setBracketVenue] = useState<string>(currentEvent.venue || 'Main Sports Complex');
+  const [bracketSlots, setBracketSlots] = useState<string[]>([]);
+  const [isCreatingBracket, setIsCreatingBracket] = useState(false);
+
+  React.useEffect(() => {
+    if (initialSubEventId) setSubEventFilter(initialSubEventId);
+  }, [initialSubEventId]);
+
   const [selectedFormat, setSelectedFormat] = useState<TournamentFormat>(
     currentEvent.format || 'round_robin'
   );
@@ -66,6 +89,7 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
   const [newTime, setNewTime] = useState('17:00');
   const [newVenue, setNewVenue] = useState('Main Sports Complex - Ground A');
   const [newNotes, setNewNotes] = useState('');
+  const [newSubEventId, setNewSubEventId] = useState<string>(subEvents[0]?.id || '');
   const [newTotalSets, setNewTotalSets] = useState<number>(sportConfig.defaultNumSets || 3);
   const [isCreatingFixture, setIsCreatingFixture] = useState(false);
 
@@ -219,7 +243,16 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     if (excelFixturesPreview.length === 0) return;
     setIsImportingExcel(true);
     try {
-      await api.bulkImportFixtures(currentEvent.id, excelFixturesPreview, replaceExistingFixtures);
+      const selectedGame = subEventFilter !== 'all' ? subEvents.find((g) => g.id === subEventFilter) : null;
+      const payload = selectedGame
+        ? excelFixturesPreview.map((row) => ({
+            ...row,
+            subEventId: row.subEventId || selectedGame.id,
+            subEventName: row.subEventName || row['Game'] || row['Game / Category'] || selectedGame.name,
+          }))
+        : excelFixturesPreview;
+
+      await api.bulkImportFixtures(currentEvent.id, payload, replaceExistingFixtures);
       onRefreshFixtures();
       onRefreshStandings();
       alert(`Successfully imported ${excelFixturesPreview.length} matches into the tournament schedule!`);
@@ -230,6 +263,105 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
       alert(err.message || 'Failed to import fixtures');
     } finally {
       setIsImportingExcel(false);
+    }
+  };
+
+  // Generate 5-Section Knockout Bracket (QF: 1v2, SF1: W(QF)v3, SF2: 4v5, Final: W(SF1)vW(SF2))
+  const handleGenerate5TeamBracket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosenGame = subEvents.find((g) => g.id === bracketSubEventId);
+    const activeSlots = bracketSlots.length === 5 ? bracketSlots : teams.slice(0, 5).map((t) => t.id);
+    if (activeSlots.length < 5) {
+      return alert('You need 5 Sections (Section A–E) to generate the 5-team bracket.');
+    }
+
+    setIsCreatingBracket(true);
+    try {
+      const getT = (id: string) => teams.find((t) => t.id === id);
+      const t1 = getT(activeSlots[0]);
+      const t2 = getT(activeSlots[1]);
+      const t3 = getT(activeSlots[2]);
+      const t4 = getT(activeSlots[3]);
+      const t5 = getT(activeSlots[4]);
+
+      const bracketFixtures = [
+        {
+          roundNumber: 1,
+          roundName: 'Quarter Final',
+          homeTeamId: t1?.id,
+          awayTeamId: t2?.id,
+          homeTeamName: t1?.name || 'Team 1',
+          awayTeamName: t2?.name || 'Team 2',
+          scheduledDate: bracketDate,
+          scheduledTime: bracketTime,
+          venueLocation: bracketVenue,
+          subEventId: chosenGame?.id,
+          subEventName: chosenGame?.name,
+        },
+        {
+          roundNumber: 2,
+          roundName: 'Semi Final 1',
+          homeTeamId: 'tbd_qf',
+          awayTeamId: t3?.id,
+          homeTeamName: 'Winner (Quarter Final)',
+          awayTeamName: t3?.name || 'Team 3',
+          scheduledDate: bracketDate,
+          scheduledTime: bracketTime,
+          venueLocation: bracketVenue,
+          subEventId: chosenGame?.id,
+          subEventName: chosenGame?.name,
+        },
+        {
+          roundNumber: 3,
+          roundName: 'Semi Final 2',
+          homeTeamId: t4?.id,
+          awayTeamId: t5?.id,
+          homeTeamName: t4?.name || 'Team 4',
+          awayTeamName: t5?.name || 'Team 5',
+          scheduledDate: bracketDate,
+          scheduledTime: bracketTime,
+          venueLocation: bracketVenue,
+          subEventId: chosenGame?.id,
+          subEventName: chosenGame?.name,
+        },
+        {
+          roundNumber: 4,
+          roundName: 'Finals',
+          homeTeamId: 'tbd_sf1',
+          awayTeamId: 'tbd_sf2',
+          homeTeamName: 'Winner (SF 1)',
+          awayTeamName: 'Winner (SF 2)',
+          scheduledDate: bracketDate,
+          scheduledTime: bracketTime,
+          venueLocation: bracketVenue,
+          subEventId: chosenGame?.id,
+          subEventName: chosenGame?.name,
+        },
+      ];
+
+      await api.bulkImportFixtures(currentEvent.id, bracketFixtures, false);
+      onRefreshFixtures();
+      setShowBracketModal(false);
+      if (chosenGame) setSubEventFilter(chosenGame.id);
+      alert(`5-Section Bracket created${chosenGame ? ` for ${chosenGame.name}` : ''}!`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to generate bracket');
+    } finally {
+      setIsCreatingBracket(false);
+    }
+  };
+
+  // Share Day Schedule via WhatsApp
+  const handleShareDaySchedule = async () => {
+    setIsSharingSchedule(true);
+    try {
+      const res = await api.getDayScheduleBroadcast(currentEvent.id, shareScheduleDate);
+      await navigator.clipboard.writeText(res.text).catch(() => {});
+      window.open(res.whatsappUrl, '_blank');
+    } catch (err: any) {
+      alert(err.message || 'Failed to generate day schedule');
+    } finally {
+      setIsSharingSchedule(false);
     }
   };
 
@@ -272,9 +404,11 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     try {
       const hTeam = teams.find((t) => t.id === newHomeTeamId);
       const aTeam = teams.find((t) => t.id === newAwayTeamId);
+      const targetGame = isSectionWars ? subEvents.find((g) => g.id === newSubEventId) : null;
 
       await api.createFixture({
         eventId: currentEvent.id,
+        ...(targetGame ? { subEventId: targetGame.id, subEventName: targetGame.name } : {}),
         roundNumber: fixtures.length + 1,
         roundName: newRoundName || 'Custom Match',
         homeTeamId: newHomeTeamId,
@@ -411,7 +545,9 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
     setEditRoundName(f.roundName);
     setHomeScore(f.homeScore !== null ? f.homeScore : '');
     setAwayScore(f.awayScore !== null ? f.awayScore : '');
-    const isWinnerOnly = f.status === 'completed' && f.homeScore === null && f.awayScore === null && Boolean(f.winnerTeamId || f.isDraw);
+    const isWinnerOnly =
+      (f.status === 'completed' && f.homeScore === null && f.awayScore === null && Boolean(f.winnerTeamId || f.isDraw)) ||
+      (isSectionWars && f.homeScore === null && f.awayScore === null);
     setWinnerOnlyMode(isWinnerOnly);
     setWinnerTeamId(f.winnerTeamId || '');
     setIsDrawResult(Boolean(f.isDraw));
@@ -674,28 +810,107 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
               <span>Import from Excel</span>
             </button>
 
-            {/* Auto Generator Dropdown */}
-            <select
-              value={selectedFormat}
-              onChange={(e) => setSelectedFormat(e.target.value as TournamentFormat)}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
-            >
-              <option value="round_robin">Round Robin (Pure League)</option>
-              <option value="league_playoffs">League + Knockout Playoffs</option>
-              <option value="knockout">Knockout (Single Elimination)</option>
-              <option value="double_elimination">Double Elimination</option>
-            </select>
+            {/* 5-Section Bracket Generator (Section Wars) */}
+            {isSectionWars && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (teams.length >= 5 && bracketSlots.length !== 5) {
+                    setBracketSlots(teams.slice(0, 5).map((t) => t.id));
+                  }
+                  if (!bracketSubEventId && subEvents.length > 0) {
+                    setBracketSubEventId(subEventFilter !== 'all' ? subEventFilter : subEvents[0].id);
+                  }
+                  setShowBracketModal(true);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-md shadow-emerald-500/20"
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>+ 5-Section Bracket</span>
+              </button>
+            )}
 
-            <button
-              onClick={handleGenerate}
-              disabled={isGenerating || teams.length < 2}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-md shadow-emerald-500/20 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
-              <span>{isGenerating ? 'Generating...' : 'Auto-Generate'}</span>
-            </button>
+            {/* Auto Generator Dropdown */}
+            {!isSectionWars && (
+              <>
+                <select
+                  value={selectedFormat}
+                  onChange={(e) => setSelectedFormat(e.target.value as TournamentFormat)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
+                >
+                  <option value="round_robin">Round Robin (Pure League)</option>
+                  <option value="league_playoffs">League + Knockout Playoffs</option>
+                  <option value="knockout">Knockout (Single Elimination)</option>
+                  <option value="double_elimination">Double Elimination</option>
+                </select>
+
+                <button
+                  onClick={handleGenerate}
+                  disabled={isGenerating || teams.length < 2}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-md shadow-emerald-500/20 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
+                  <span>{isGenerating ? 'Generating...' : 'Auto-Generate'}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
+
+        {/* Section Wars Game/Date Filter & Next-Day Schedule Share Bar */}
+        {isSectionWars && (
+          <div className="mt-4 pt-4 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label="Filter by Game or Category"
+                value={subEventFilter}
+                onChange={(e) => setSubEventFilter(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-300 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">All Games &amp; Categories ({subEvents.length})</option>
+                {subEvents.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} ({g.status === 'completed' ? 'Done' : g.scoringType === 'direct' ? 'Direct' : 'Bracket'})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by Date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">All Dates</option>
+                <option value={new Date().toISOString().split('T')[0]}>Today</option>
+                <option value={tomorrowStr}>Tomorrow ({tomorrowStr})</option>
+                {Array.from(new Set(fixtures.map((f) => f.scheduledDate).filter(Boolean))).sort().map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-slate-400">Share Schedule For:</span>
+              <input
+                type="date"
+                value={shareScheduleDate}
+                onChange={(e) => setShareScheduleDate(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1 text-xs text-white"
+              />
+              <button
+                type="button"
+                disabled={isSharingSchedule}
+                onClick={handleShareDaySchedule}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-all"
+              >
+                <span>📲 Share Day Schedule on WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {teams.length < 2 && (
           <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
@@ -720,13 +935,24 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
           </span>
         </div>
 
-        {fixtures.length === 0 ? (
-          <div className="py-12 text-center text-slate-500 text-xs">
-            No fixtures scheduled yet. Use &apos;+ Add Custom Match&apos; or &apos;Auto-Generate&apos; above.
-          </div>
-        ) : (
+        {(() => {
+          const visibleFixtures = fixtures.filter((f) => {
+            if (isSectionWars && subEventFilter !== 'all' && f.subEventId !== subEventFilter) return false;
+            if (dateFilter !== 'all' && f.scheduledDate !== dateFilter) return false;
+            return true;
+          });
+
+          if (visibleFixtures.length === 0) {
+            return (
+              <div className="py-12 text-center text-slate-500 text-xs">
+                No fixtures found for the selected filter. Use &apos;+ Add Custom Match&apos;, &apos;+ 5-Section Bracket&apos;, or &apos;Import from Excel&apos; above.
+              </div>
+            );
+          }
+
+          return (
           <div className="divide-y divide-slate-800/80">
-            {fixtures.map((fixture) => {
+            {visibleFixtures.map((fixture) => {
               const isLive = fixture.status === 'live';
               const isCompleted = fixture.status === 'completed';
 
@@ -736,7 +962,12 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                   className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-850/40 px-3 rounded-xl transition-colors"
                 >
                   {/* Left: Round & Timing */}
-                  <div className="w-52 shrink-0">
+                  <div className="w-56 shrink-0">
+                    {fixture.subEventName && (
+                      <span className="inline-block mb-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        {fixture.subEventName}
+                      </span>
+                    )}
                     <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
                       {fixture.roundName}
                     </span>
@@ -849,7 +1080,8 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
               );
             })}
           </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* MODAL 1: ADD CUSTOM FIXTURE */}
@@ -908,6 +1140,26 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                   </select>
                 </div>
               </div>
+
+              {/* Game / Category (Section Wars) */}
+              {isSectionWars && subEvents.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1.5">
+                    Game / Category *
+                  </label>
+                  <select
+                    value={newSubEventId}
+                    onChange={(e) => setNewSubEventId(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  >
+                    {subEvents.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} (Win: {g.winnerPoints} pts, RU: {g.runnerUpPoints} pts)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Round Name */}
               <div>
@@ -1976,6 +2228,128 @@ export const FixtureManager: React.FC<FixtureManagerProps> = ({
                 </span>
               </button>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL 4: 5-SECTION KNOCKOUT BRACKET GENERATOR (SECTION WARS) */}
+      {showBracketModal && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto animate-in fade-in">
+          <div className="relative w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl p-6 my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+              <div>
+                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+                  Section Wars • 5-Team Knockout Bracket
+                </span>
+                <h3 className="text-xl font-black text-white">Generate Game Bracket</h3>
+              </div>
+              <button
+                onClick={() => setShowBracketModal(false)}
+                className="text-slate-400 hover:text-white p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleGenerate5TeamBracket} className="space-y-4">
+              {subEvents.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Select Game / Category
+                  </label>
+                  <select
+                    value={bracketSubEventId}
+                    onChange={(e) => setBracketSubEventId(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  >
+                    {subEvents.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name} (Win: {g.winnerPoints} pts / RU: {g.runnerUpPoints} pts)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-2.5">
+                <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">
+                  Assign 5 Sections to Bracket Slots
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  QF: Slot 1 vs Slot 2 &rarr; SF1: Winner(QF) vs Slot 3 &rarr; SF2: Slot 4 vs Slot 5 &rarr; Finals
+                </p>
+                {[0, 1, 2, 3, 4].map((slotIdx) => (
+                  <div key={slotIdx} className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-400 w-24 shrink-0">
+                      Team {slotIdx + 1} {slotIdx < 2 ? '(QF)' : slotIdx === 2 ? '(SF1 Bye)' : '(SF2)'}:
+                    </span>
+                    <select
+                      value={bracketSlots[slotIdx] || teams[slotIdx]?.id || ''}
+                      onChange={(e) => {
+                        const next = bracketSlots.length === 5 ? [...bracketSlots] : teams.slice(0, 5).map((t) => t.id);
+                        next[slotIdx] = e.target.value;
+                        setBracketSlots(next);
+                      }}
+                      className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white"
+                    >
+                      {teams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={bracketDate}
+                    onChange={(e) => setBracketDate(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Time</label>
+                  <input
+                    type="time"
+                    value={bracketTime}
+                    onChange={(e) => setBracketTime(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Venue</label>
+                  <input
+                    type="text"
+                    value={bracketVenue}
+                    onChange={(e) => setBracketVenue(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowBracketModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingBracket || teams.length < 5}
+                  className="px-6 py-2 rounded-xl text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-40"
+                >
+                  {isCreatingBracket ? 'Generating...' : 'Create 4 Bracket Matches'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>,
         document.body
