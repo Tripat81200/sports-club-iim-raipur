@@ -1345,14 +1345,16 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
     let headerLine = '';
     let contextStory = '';
 
+    const gameTag = fixture.subEventName ? `${fixture.subEventName} • ` : '';
+
     if (isFinal) {
-      headerLine = `🏆 *THE GRAND FINALE IS HERE!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏟️ ${event.name} • Championship Final`;
+      headerLine = `🏆 *THE GRAND FINALE IS HERE!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏟️ ${event.name} • ${gameTag}Championship Final`;
       contextStory = `The ultimate pinnacle! Blood, sweat, and campus pride culminate tonight under the lights. Only one squad walks away with the coveted trophy!`;
     } else if (isSemi) {
-      headerLine = `🔥 *HIGH-VOLTAGE SEMIFINAL SHOWDOWN!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${fixture.roundName}`;
+      headerLine = `🔥 *HIGH-VOLTAGE SEMIFINAL SHOWDOWN!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${gameTag}${fixture.roundName}`;
       contextStory = `Just one win away from the Grand Final! Expect ferocious intensity, sharp tactics, and nerves of pure steel on the ${arenaWord}.`;
     } else if (isQuarter) {
-      headerLine = `⚡ *DO-OR-DIE KNOCKOUT THRILLER!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${fixture.roundName}`;
+      headerLine = `⚡ *DO-OR-DIE KNOCKOUT THRILLER!*\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${gameTag}${fixture.roundName}`;
       contextStory = `Win or pack up! Pure elimination pressure is on the line tonight, where every single point decides tournament survival.`;
     } else {
       const leagueHeaders = [
@@ -1365,7 +1367,7 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
         `🚀 *THE RACE FOR PLAYOFFS CONTINUES!*`,
         `🌟 *ALL EYES ON THE ${arenaWord.toUpperCase()} TONIGHT!*`,
       ];
-      headerLine = `${pick(leagueHeaders)}\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${fixture.roundName || 'League Match'}`;
+      headerLine = `${pick(leagueHeaders)}\n*SPORTS CLUB IIM RAIPUR*\n\n${sportEmoji} *${homeTeam.name} vs ${awayTeam.name}*\n🏆 ${event.name} • ${gameTag}${fixture.roundName || 'League Match'}`;
 
       if (homeHist.played === 0 && awayHist.played === 0) {
         contextStory = pick([
@@ -1427,9 +1429,18 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
       }
     }
 
+    const describeMomentum = (teamName, hist) => {
+      if (!hist || hist.played === 0) return `${teamName} steps in for their tournament debut`;
+      if (hist.streakType === 'W' && hist.streakCount >= 2) return `${teamName} rides a ${hist.streakCount}-match winning streak`;
+      if (hist.lastResult === 'W') return `${teamName} comes in off a victory`;
+      if (hist.lastResult === 'L') return `${teamName} looks to bounce back after a previous loss`;
+      return `${teamName} comes off a hard-fought draw`;
+    };
+
+    const momentumLine = `⚔️ *Matchup Pulse:* ${describeMomentum(homeTeam.name, homeHist)}, while ${describeMomentum(awayTeam.name, awayHist)}.`;
     const matchupSpotlight = (homeCaptain && awayCaptain)
-      ? `⚔️ *Captains' Duel:* ${homeCaptain} (${homeTeam.name}) vs ${awayCaptain} (${awayTeam.name})\n📊 *Form Guide:* ${homeTeam.name} (${formatRecord(homeHist)}) • ${awayTeam.name} (${formatRecord(awayHist)})`
-      : `📊 *Form Guide:* ${homeTeam.name} (${formatRecord(homeHist)}) • ${awayTeam.name} (${formatRecord(awayHist)})\n🎯 *Managers:* ${homeTeam.owner || 'Team Lead'} vs ${awayTeam.owner || 'Team Lead'}`;
+      ? `👑 *Captains' Duel:* ${homeCaptain} (${homeTeam.name}) vs ${awayCaptain} (${awayTeam.name})\n${momentumLine}`
+      : momentumLine;
 
     const hypeClosers = [
       `Pack the sidelines, bring your batch banners, and cheer your hearts out!`,
