@@ -863,7 +863,7 @@ app.get('/api/broadcasts/day-schedule/:eventId', (req, res) => {
     text += `No matches or events scheduled for ${targetDate} yet.\n`;
   } else {
     combinedSchedule.forEach((item, idx) => {
-      text += `${idx + 1}. ⏰ *${item.time}* | ${item.label}\n`;
+      text += `${idx + 1}. ${item.label}\n`;
       text += `   📌 ${item.detail}\n`;
     });
   }
@@ -1332,7 +1332,8 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
     if (nextMatch) {
       const nHome = nextMatch.homeTeamName || 'TBD';
       const nAway = nextMatch.awayTeamName || 'TBD';
-      nextMatchLine = `Up Next: ${nHome} vs ${nAway} (${nextMatch.roundName || 'Next Match'}) at ${nextMatch.scheduledTime || 'TBD'} • ${nextMatch.venueLocation || 'Sports Complex'}.`;
+      const nGame = nextMatch.subEventName ? `[${nextMatch.subEventName}] ` : '';
+      nextMatchLine = `Up Next: ${nGame}${nHome} vs ${nAway} (${nextMatch.roundName || 'Next Match'}) • ${nextMatch.venueLocation || 'Sports Complex'}.`;
     }
 
     message = `🏆 *SPORTS CLUB IIM RAIPUR*\n📢 *MATCH RESULT • ${event.name.toUpperCase()}*\n_${fixture.roundName || 'Tournament Match'}_\n\n${resultSummaryLine}${potmLine}\n\n${dramaHeadline}\n${narrativeDetail}\n${standingsImpactLine}\n\n${crowdAppreciation}\n\n📅 ${nextMatchLine}\n🔗 Live Standings: https://sports-club-iim-raipur.onrender.com/?mode=fan\n\nRegards,\nSports Club IIM Raipur`;
@@ -1454,7 +1455,8 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
     ];
     const hypeCloser = pick(hypeClosers, 2);
 
-    message = `${headerLine}\n⏰ Match Time: ${dateStr}${time} | 📍 Venue: ${venue}\n\n${contextStory}\n\n${matchupSpotlight}\n\n${hypeCloser}\n🔗 Follow Live: https://sports-club-iim-raipur.onrender.com/?mode=fan\n\nRegards,\nSports Club IIM Raipur`;
+    const dateLabel = fixture.scheduledDate ? `📅 Date: ${fixture.scheduledDate} | ` : '';
+    message = `${headerLine}\n${dateLabel}📍 Venue: ${venue}\n\n${contextStory}\n\n${matchupSpotlight}\n\n${hypeCloser}\n🔗 Follow Live: https://sports-club-iim-raipur.onrender.com/?mode=fan\n\nRegards,\nSports Club IIM Raipur`;
   }
 
   const encodedText = encodeURIComponent(message);
