@@ -33,11 +33,24 @@ export const BroadcastStudio: React.FC<BroadcastStudioProps> = ({
   const [selectedFixtureId, setSelectedFixtureId] = useState<string>(
     initialFixtureId || fixtures[0]?.id || ''
   );
+  const [subEventFilter, setSubEventFilter] = useState<string>('all');
+  const [dateFilter, setDateFilter] = useState<string>('all');
   const [broadcastType, setBroadcastType] = useState<'post-match' | 'pre-match'>('pre-match');
   const [broadcastData, setBroadcastData] = useState<BroadcastPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [customMessage, setCustomMessage] = useState('');
+
+  const subEvents = currentEvent.subEvents || [];
+  const todayStr = new Date().toISOString().split('T')[0];
+  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const uniqueDates = Array.from(new Set(fixtures.map((f) => f.scheduledDate).filter(Boolean))).sort();
+
+  const filteredFixtures = fixtures.filter((f) => {
+    if (subEventFilter !== 'all' && f.subEventId !== subEventFilter) return false;
+    if (dateFilter !== 'all' && f.scheduledDate !== dateFilter) return false;
+    return true;
+  });
 
   // Fetch or generate broadcast preview
   useEffect(() => {
@@ -132,7 +145,7 @@ export const BroadcastStudio: React.FC<BroadcastStudioProps> = ({
         <div className="lg:col-span-5 space-y-3">
           <div className="flex items-center justify-between">
             <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-              Select Match ({fixtures.length})
+              Select Match ({filteredFixtures.length})
             </label>
             {activeFixture && (
               <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${stageBadge.color}`}>
@@ -141,13 +154,50 @@ export const BroadcastStudio: React.FC<BroadcastStudioProps> = ({
             )}
           </div>
 
+          {/* Game & Date Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {subEvents.length > 0 && (
+              <select
+                aria-label="Filter by Game or Category"
+                value={subEventFilter}
+                onChange={(e) => setSubEventFilter(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="all">All Games ({subEvents.length})</option>
+                {subEvents.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              aria-label="Filter by Date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className={`bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-emerald-500 ${
+                subEvents.length === 0 ? 'sm:col-span-2' : ''
+              }`}
+            >
+              <option value="all">All Dates</option>
+              <option value={todayStr}>Today ({todayStr})</option>
+              <option value={tomorrowStr}>Tomorrow ({tomorrowStr})</option>
+              {uniqueDates.filter((d) => d !== todayStr && d !== tomorrowStr).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
-            {fixtures.length === 0 ? (
+            {filteredFixtures.length === 0 ? (
               <div className="p-8 text-center text-slate-500 text-xs">
-                No fixtures found for this tournament.
+                No fixtures found for the selected filter.
               </div>
             ) : (
-              fixtures.map((f) => {
+              filteredFixtures.map((f) => {
                 const isSelected = f.id === selectedFixtureId;
                 const isCompleted = f.status === 'completed';
 
@@ -161,10 +211,17 @@ export const BroadcastStudio: React.FC<BroadcastStudioProps> = ({
                         : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-                      <span className="font-bold uppercase tracking-wider">{f.roundName}</span>
+                    <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1 gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        {f.subEventName && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            {f.subEventName}
+                          </span>
+                        )}
+                        <span className="font-bold uppercase tracking-wider">{f.roundName}</span>
+                      </div>
                       <span
-                        className={`font-semibold ${
+                        className={`font-semibold shrink-0 ${
                           f.status === 'live'
                             ? 'text-rose-400'
                             : isCompleted
@@ -172,7 +229,11 @@ export const BroadcastStudio: React.FC<BroadcastStudioProps> = ({
                             : 'text-slate-400'
                         }`}
                       >
-                        {f.status === 'live' ? '● LIVE' : isCompleted ? 'Final' : f.scheduledTime}
+                        {f.status === 'live'
+                          ? '● LIVE'
+                          : isCompleted
+                          ? 'Final'
+                          : `${f.scheduledDate ? `${f.scheduledDate} • ` : ''}${f.scheduledTime || 'TBD'}`}
                       </span>
                     </div>
 
