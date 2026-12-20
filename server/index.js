@@ -863,7 +863,7 @@ app.get('/api/broadcasts/day-schedule/:eventId', (req, res) => {
     text += `No matches or events scheduled for ${targetDate} yet.\n`;
   } else {
     combinedSchedule.forEach((item, idx) => {
-      text += `${idx + 1}. ${item.label}\n`;
+      text += `${idx + 1}. ⏰ *${item.time}* | ${item.label}\n`;
       text += `   📌 ${item.detail}\n`;
     });
   }
