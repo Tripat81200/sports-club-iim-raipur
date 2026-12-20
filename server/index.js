@@ -1438,7 +1438,26 @@ app.get('/api/broadcasts/:type/:fixtureId', (req, res) => {
       return `${teamName} comes off a hard-fought draw`;
     };
 
-    const momentumLine = `⚔️ *Matchup Pulse:* ${describeMomentum(homeTeam.name, homeHist)}, while ${describeMomentum(awayTeam.name, awayHist)}.`;
+    let momentumLine = '';
+    if ((!homeHist || homeHist.played === 0) && (!awayHist || awayHist.played === 0)) {
+      momentumLine = pick([
+        `⚔️ *Matchup Pulse:* Both ${homeTeam.name} and ${awayTeam.name} step onto the ${arenaWord} for their tournament debut!`,
+        `⚔️ *Matchup Pulse:* Clean slates on both sides as ${homeTeam.name} and ${awayTeam.name} kick off their campaigns!`,
+        `⚔️ *Matchup Pulse:* First outing for both ${homeTeam.name} and ${awayTeam.name} — everything is up for grabs!`,
+      ], 4);
+    } else if (homeHist?.lastResult === 'W' && awayHist?.lastResult === 'W') {
+      momentumLine = pick([
+        `⚔️ *Matchup Pulse:* Both ${homeTeam.name} and ${awayTeam.name} enter riding winning momentum!`,
+        `⚔️ *Matchup Pulse:* Two in-form squads collide as both ${homeTeam.name} and ${awayTeam.name} come off victories!`,
+      ], 4);
+    } else if (homeHist?.lastResult === 'L' && awayHist?.lastResult === 'L') {
+      momentumLine = pick([
+        `⚔️ *Matchup Pulse:* Both ${homeTeam.name} and ${awayTeam.name} are hungry to bounce back after previous setbacks!`,
+        `⚔️ *Matchup Pulse:* Redemption on the line for both ${homeTeam.name} and ${awayTeam.name} tonight!`,
+      ], 4);
+    } else {
+      momentumLine = `⚔️ *Matchup Pulse:* ${describeMomentum(homeTeam.name, homeHist)}, while ${describeMomentum(awayTeam.name, awayHist)}.`;
+    }
     const matchupSpotlight = (homeCaptain && awayCaptain)
       ? `👑 *Captains' Duel:* ${homeCaptain} (${homeTeam.name}) vs ${awayCaptain} (${awayTeam.name})\n${momentumLine}`
       : momentumLine;
